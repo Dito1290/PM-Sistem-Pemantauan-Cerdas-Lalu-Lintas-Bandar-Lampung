@@ -63,7 +63,7 @@ def detect_latest_frame(camera_id: int) -> dict | None:
         save_interval = config["DETECTION_SAVE_INTERVAL_SECONDS"]
         if not _claim_save_slot(client, camera_id, frame.captured_at, save_interval):
             event = _live_event(camera_id, captured_at, counts)
-            live_frame.publish(client, camera_id, frame.jpeg, event, boxes)
+            live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config))
             publish_detection(client, event)
             _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)
             return event
@@ -75,7 +75,7 @@ def detect_latest_frame(camera_id: int) -> dict | None:
         if detection is None:  # same frame already stored (retry)
             return None
         event = {**detection_to_dict(detection), "stored": True}
-        live_frame.publish(client, camera_id, frame.jpeg, event, boxes)
+        live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config))
         publish_detection(client, event)
         _check_density(camera_id, detection, frame.jpeg)
         _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)
@@ -134,6 +134,11 @@ def _release_save_slot(client, camera_id: int, captured_at: float, interval: flo
 
 def _save_key(camera_id: int, captured_at: float, interval: float) -> str:
     return f"camera:saved:{camera_id}:{int(captured_at // interval)}"
+
+
+def _live_ttl(config) -> int:
+    """Keep the live frame until well after the next one is due (one-shot mode: ~1 per minute)."""
+    return max(live_frame.TTL_SECONDS, int(config["FRAME_INTERVAL_SECONDS"] * 4))
 
 
 def _live_event(camera_id: int, captured_at: datetime, counts) -> dict:

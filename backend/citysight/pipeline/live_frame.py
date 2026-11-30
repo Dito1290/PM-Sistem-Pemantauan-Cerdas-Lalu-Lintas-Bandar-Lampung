@@ -20,13 +20,18 @@ def live_key(camera_id: int) -> str:
     return f"camera:live:{camera_id}"
 
 
-def publish(client: redis.Redis, camera_id: int, jpeg: bytes, event: dict, boxes: list[dict]) -> None:
-    """``event`` is the realtime detection event (counts, timestamp, stored)."""
+def publish(client: redis.Redis, camera_id: int, jpeg: bytes, event: dict, boxes: list[dict],
+            ttl: int = TTL_SECONDS) -> None:
+    """``event`` is the realtime detection event (counts, timestamp, stored).
+
+    ``ttl`` must outlast the gap between frames, or one-shot mode (one frame
+    about every minute) leaves the live view empty half the time.
+    """
     meta = {**event, "boxes": boxes}
     try:
         pipe = client.pipeline(transaction=True)
         pipe.hset(live_key(camera_id), mapping={"meta": json.dumps(meta), "jpeg": jpeg})
-        pipe.expire(live_key(camera_id), TTL_SECONDS)
+        pipe.expire(live_key(camera_id), ttl)
         pipe.execute()
     except redis.RedisError as exc:  # the live view is optional; detection goes on
         log.warning("Cannot store live frame for camera %s: %s", camera_id, exc)

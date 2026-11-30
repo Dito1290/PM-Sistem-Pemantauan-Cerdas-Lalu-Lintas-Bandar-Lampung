@@ -24,3 +24,4 @@ celerybeat-schedule*
 backend/zones.json
 # Photos of anomaly indications kept by the backend (ANOMALY_PHOTO_DIR)
 backend/data/
+.DS_Store
