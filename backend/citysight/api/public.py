@@ -13,6 +13,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models import Camera, Detection
 from ..pipeline import live_frame
+from ..pipeline.stopped_vehicle import as_areas, zones_from
 from ..redis_client import get_redis
 from ..responses import ok
 from ..services.serializers import detection_to_dict
@@ -59,10 +60,64 @@ def cameras():
     return ok(data)
 
 
+# BGR (OpenCV order), one color per category so the overlay also tells what was counted.
+_BOX_COLORS = {
+    "car": (255, 0, 0),         # blue
+    "motorcycle": (255, 255, 255),  # white
+    "bus": (0, 255, 255),       # yellow
+    "truck": (0, 140, 255),     # orange
+    "person": (0, 0, 255),      # red
+    "bicycle": (255, 255, 0),   # cyan
+}
+
+
+# Same yellow the ML engineer's zone-drawing tool uses (scripts/atur_zona.py).
+_ZONE_FILL = (0, 200, 255)
+_ZONE_OUTLINE = (0, 220, 255)
+
+
+def _draw_zone(image, camera_id: int) -> None:
+    import cv2
+    import numpy as np
+
+    zone = zones_from(current_app.config["ANOMALY_ZONES_FILE"]).get(camera_id)
+    if not zone:
+        return
+    height, width = image.shape[:2]
+    for polygon in as_areas(zone):
+        pts = np.array([[round(x * width), round(y * height)] for x, y in polygon], np.int32)
+        overlay = image.copy()
+        cv2.fillPoly(overlay, [pts], _ZONE_FILL)
+        cv2.addWeighted(overlay, 0.25, image, 0.75, 0, image)
+        cv2.polylines(image, [pts], True, _ZONE_OUTLINE, 2, cv2.LINE_AA)
+
+
+def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int) -> bytes:
+    """Draw the road zone (if set) and the boxes already counted (``live_frame``
+    stores them) onto the image, same visual language as the ML engineer's tools."""
+    import cv2
+    import numpy as np
+
+    image = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return jpeg
+    _draw_zone(image, camera_id)
+    height, width = image.shape[:2]
+    for b in boxes:
+        x1, y1, x2, y2 = b["box"]
+        color = _BOX_COLORS.get(b["category"], (255, 255, 255))
+        cv2.rectangle(image, (int(x1 * width), int(y1 * height)), (int(x2 * width), int(y2 * height)),
+                      color, 2)
+    ok_, buffer = cv2.imencode(".jpg", image)
+    return buffer.tobytes() if ok_ else jpeg
+
+
 @bp.get("/cameras/<int:camera_id>/frame.jpg")
 def frame(camera_id: int):
     _active_camera(camera_id)
     live = live_frame.read(get_redis(current_app.config["REDIS_URL"]), camera_id)
     if live is None:
         raise ApiError("Belum ada gambar terbaru dari kamera ini.", status=404, code="no_frame")
-    return Response(live[1], mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+    meta, jpeg = live
+    return Response(_draw_boxes(jpeg, meta.get("boxes") or [], camera_id), mimetype="image/jpeg",
+                     headers={"Cache-Control": "no-store"})

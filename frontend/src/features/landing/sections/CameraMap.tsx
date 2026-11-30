@@ -134,6 +134,7 @@ export function CameraMap() {
               <p className="mt-4 text-muted">
                 {camera.code} · {camera.area}
               </p>
+              <LiveFrame camera={real} />
               <p className="mt-6 max-w-[40ch]">{camera.description}</p>
             </motion.div>
           </AnimatePresence>
@@ -164,6 +165,28 @@ export function CameraMap() {
 function formatTime(iso: string | null): string {
   if (!iso) return "";
   return new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/** Big, clear view of the selected camera's newest frame, in the side panel. */
+function LiveFrame({ camera }: { camera?: PublicCamera }) {
+  const [broken, setBroken] = useState(false);
+  const src = camera?.hasFrame ? frameUrl(camera) : null;
+  useEffect(() => setBroken(false), [src]);
+  if (!src || broken) {
+    return (
+      <div className="camera-popup-empty mt-6 flex aspect-video w-full items-center justify-center bg-surface-2 text-muted">
+        {camera ? "Menunggu gambar berikutnya dari kamera…" : "Kamera belum terhubung ke sistem."}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`Gambar terbaru ${camera?.name ?? ""}`}
+      onError={() => setBroken(true)}
+      className="mt-6 aspect-video w-full bg-surface-2 object-cover"
+    />
+  );
 }
 
 /** The camera's newest counted frame, shown when its pin is clicked. */

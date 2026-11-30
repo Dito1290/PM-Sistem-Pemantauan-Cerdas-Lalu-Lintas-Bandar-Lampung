@@ -92,7 +92,14 @@ class BrowserCapture:
         try:
             # channel "chrome" uses the installed Google Chrome; empty uses
             # Playwright's Chromium (`playwright install chromium`).
-            self.browser = self.playwright.chromium.launch(headless=True, channel=channel or None)
+            # Headless Chrome throttles a hidden page's video decode, which can
+            # freeze the canvas capture on one stale frame; these flags keep it
+            # decoding at full rate like a visible tab.
+            self.browser = self.playwright.chromium.launch(
+                headless=True, channel=channel or None,
+                args=["--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
+                      "--disable-renderer-backgrounding"],
+            )
             self._open_monitor()
             if self.one_shot:
                 self.pending = self._copy_frame()

@@ -37,7 +37,7 @@ class Anomaly(db.Model):
         CheckConstraint("ended_at IS NULL OR ended_at >= started_at", name="ended_after_start"),
         CheckConstraint("review_verdict IS NULL OR review_verdict IN ('true', 'false')", name="review_valid"),
         Index("uq_anomalies_active", "camera_id", "type", unique=True,
-              postgresql_where=text("ended_at IS NULL")),
+              postgresql_where=text("ended_at IS NULL"), sqlite_where=text("ended_at IS NULL")),
         Index("ix_anomalies_started_at", "started_at"),
     )
 

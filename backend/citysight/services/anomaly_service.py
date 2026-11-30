@@ -15,14 +15,14 @@ from zoneinfo import ZoneInfo
 
 from flask import current_app
 from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects import postgresql, sqlite
 
 from ..extensions import db
 from ..models import (ANOMALY_CAMERA_OFFLINE, ANOMALY_HIGH_DENSITY, ANOMALY_PEOPLE_ON_ROAD,
                       ANOMALY_STOPPED_VEHICLE, Anomaly, Camera)
 from ..pipeline import camera_state
 from ..redis_client import get_redis
-from ..timeutil import floor_hour, isoformat, utcnow
+from ..timeutil import aware, floor_hour, isoformat, utcnow
 from . import notifier
 from .realtime import publish_anomaly
 from .serializers import anomaly_to_dict
@@ -334,6 +334,8 @@ def _active(camera_id: int, type_: str) -> Anomaly | None:
 
 def _start(camera_id: int, type_: str, started_at: datetime, message: str, details: dict,
            photo_jpeg: bytes | None = None) -> list[dict]:
+    # SQLite only for local runs without Postgres; both support ON CONFLICT on the partial index.
+    insert = sqlite.insert if db.session.get_bind().dialect.name == "sqlite" else postgresql.insert
     new_id = db.session.execute(
         insert(Anomaly)
         .values(camera_id=camera_id, type=type_, started_at=started_at, message=message, details=details)
@@ -404,7 +406,7 @@ def review_summary(start: datetime, end: datetime) -> list[dict]:
 
 
 def _end(anomaly: Anomaly, ended_at: datetime, reason: str) -> list[dict]:
-    anomaly.ended_at = max(ended_at, anomaly.started_at)
+    anomaly.ended_at = max(ended_at, aware(anomaly.started_at))
     anomaly.details = {**anomaly.details, "end_reason": reason}
     db.session.commit()
     log.info("Camera %s: anomaly %s ended: %s", anomaly.camera_id, anomaly.type, reason)
