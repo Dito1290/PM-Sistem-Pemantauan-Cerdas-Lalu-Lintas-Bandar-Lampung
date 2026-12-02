@@ -5,7 +5,7 @@ https://seribuwajah.bandarlampungkota.go.id/list plays every camera to
 anonymous visitors. This capture drives a headless browser (Playwright)
 through that page like a visitor: it searches the camera by name, opens its
 live monitor and copies frames from the <video> element at full resolution
-(1920x1080 measured on 2026-11-02).
+(1920x1080 measured on 2026-11-02), scaled down to CAPTURE_MAX_WIDTH.
 
 A camera's stream_url is the list page plus the Seribu Wajah camera id, e.g.
 ``https://seribuwajah.bandarlampungkota.go.id/list?cctv=313``. The ids come
@@ -48,11 +48,18 @@ ONE_SHOT_TICK_FPS = 1.0
 
 VIDEO_PLAYING = "v => v.readyState >= 2 && v.videoWidth > 0"
 VIDEO_POSITION = "v => v.ended ? -1 : v.currentTime"
-VIDEO_FRAME = """(v, quality) => {
+# Frames are copied at most this wide. YOLO_IMGSZ (960) shrinks them anyway,
+# and a full 1920x1080 copy made every step after it (canvas JPEG, base64 over
+# the Playwright pipe, decode, re-encode, Redis, worker decode) about 2.25x
+# heavier: with three cameras the laptop CPU sat at 90-100% and the worker
+# kept only ~2.3 of ~4.5 frames/s per camera (2026-12-01). Keep it >= YOLO_IMGSZ.
+CAPTURE_MAX_WIDTH = 1280
+VIDEO_FRAME = """(v, [quality, maxWidth]) => {
+  const scale = Math.min(1, maxWidth / v.videoWidth);
   const canvas = document.createElement('canvas');
-  canvas.width = v.videoWidth;
-  canvas.height = v.videoHeight;
-  canvas.getContext('2d').drawImage(v, 0, 0);
+  canvas.width = Math.round(v.videoWidth * scale);
+  canvas.height = Math.round(v.videoHeight * scale);
+  canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality);
 }"""
 
@@ -211,7 +218,7 @@ class BrowserCapture:
         from playwright.sync_api import Error
 
         try:
-            data_url = self.video.evaluate(VIDEO_FRAME, JPEG_QUALITY)
+            data_url = self.video.evaluate(VIDEO_FRAME, [JPEG_QUALITY, CAPTURE_MAX_WIDTH])
         except Error:
             return None
         jpeg = base64.b64decode(data_url.split(",", 1)[1])

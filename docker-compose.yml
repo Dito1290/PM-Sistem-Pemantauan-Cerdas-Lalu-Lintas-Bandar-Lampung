@@ -1,0 +1,70 @@
+# Full CitySight stack on one host (VPS, CPU only). Steps: docs/RUNBOOK_HLS.md section 7.
+# Needs backend/.env (app settings, secrets) and .env next to this file (POSTGRES_PASSWORD).
+
+x-backend: &backend
+  build: ./backend
+  image: citysight-backend
+  env_file: backend/.env
+  environment:  # overrides backend/.env: services reach each other by name
+    DATABASE_URL: postgresql+psycopg://citysight:${POSTGRES_PASSWORD}@db:5432/citysight
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/0
+    TRUSTED_PROXY_COUNT: 1  # nginx in the web container
+    ANOMALY_ZONES_FILE: data/zones.json
+    ANOMALY_PHOTO_DIR: data/anomaly_photos
+  volumes:
+    - ./backend/models:/app/models:ro  # YOLO weights stay outside git and the image
+    - ./backend/data:/app/data         # zones.json + anomaly photos
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: citysight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env next to docker-compose.yml}
+      POSTGRES_DB: citysight
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citysight"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    command: sh -c "flask --app wsgi db upgrade && exec gunicorn -k gthread --threads 32 -w 2 -b 0.0.0.0:5000 wsgi:app"
+
+  worker:
+    <<: *backend
+    # Same pool as on the laptop: threads share one loaded YOLO model.
+    command: celery -A celery_worker.celery worker -Q detection,stats --pool=threads --concurrency 3 -l info
+
+  beat:
+    <<: *backend
+    command: celery -A celery_worker.celery beat -l info -s /tmp/celerybeat-schedule
+
+  ingest:
+    <<: *backend
+    command: flask --app wsgi ingest run
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

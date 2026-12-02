@@ -20,7 +20,7 @@ from typing import Callable, Protocol
 
 import redis
 
-from . import camera_state, frame_queue
+from . import camera_state, frame_queue, live_frame
 from .browser_capture import BrowserCapture, is_seribu_wajah_page
 from .sources import file_path, is_file_source, mask_url
 
@@ -48,6 +48,12 @@ class ReaderSettings:
     read_timeout_ms: int = 10000
     loop_files: bool = True
     browser_channel: str = ""
+    live_preview: bool = False  # keep every frame for the live view (YOLO runs less often)
+    seribu_mode: str = "browser"  # "browser" (Playwright) or "hls" (FFmpeg direct)
+    seribu_api_url: str = ""
+    seribu_api_key: str = ""
+    seribu_stream_base: str = ""
+    seribu_referer: str = ""
 
     @classmethod
     def from_config(cls, config) -> "ReaderSettings":
@@ -59,6 +65,12 @@ class ReaderSettings:
             open_timeout_ms=config["STREAM_OPEN_TIMEOUT_MS"],
             read_timeout_ms=config["STREAM_READ_TIMEOUT_MS"],
             browser_channel=config["BROWSER_CHANNEL"],
+            live_preview=config["DETECTION_INTERVAL_SECONDS"] > 0,
+            seribu_mode=config["SERIBU_CAPTURE_MODE"],
+            seribu_api_url=config["SERIBU_API_URL"],
+            seribu_api_key=config["SERIBU_API_KEY"],
+            seribu_stream_base=config["SERIBU_STREAM_BASE"],
+            seribu_referer=config["SERIBU_REFERER"],
         )
 
 
@@ -68,6 +80,9 @@ def open_capture(url: str, settings: ReaderSettings) -> Capture:
     if is_file_source(url):
         return cv2.VideoCapture(file_path(url))
     if is_seribu_wajah_page(url):
+        if settings.seribu_mode == "hls":
+            from .seribu_hls import open_seribu_hls
+            return open_seribu_hls(url, settings)
         return BrowserCapture(url, frame_interval=settings.frame_interval,
                               timeout=settings.read_timeout_ms / 1000, channel=settings.browser_channel)
     params = [
@@ -193,6 +208,8 @@ class StreamReader(threading.Thread):
             log.warning("Camera %s: cannot queue frame: %s", self.camera_id, exc)
             return
         camera_state.touch(self.redis, self.camera_id, frames_captured=1, frames_evicted=evicted)
+        if self.settings.live_preview:
+            live_frame.publish_preview(self.redis, self.camera_id, jpeg, captured_at)
         try:
             self.redis.hset(camera_state.state_key(self.camera_id), "last_frame_at", captured_at)
         except redis.RedisError:
