@@ -114,3 +114,32 @@ def test_run_forever_stops_on_event(app):
     thread.start()
     thread.join(5)
     assert not thread.is_alive()
+
+
+def test_detection_interval_paces_yolo_per_camera(app, redis_client, monkeypatch):
+    """DETECTION_INTERVAL_SECONDS 0.5 on a 0.2 s capture: ~2 detections per second."""
+    import citysight.ingest as ingest_mod
+
+    sent = []
+    clock = [100.0]
+    celery = app.extensions["celery"]
+    monkeypatch.setattr(celery, "send_task", lambda name, **kw: sent.append(clock[0]))
+    monkeypatch.setattr(ingest_mod.time, "monotonic", lambda: clock[0])
+    monkeypatch.setitem(app.config, "DETECTION_INTERVAL_SECONDS", 0.5)
+    sup = IngestSupervisor(app)
+    for i in range(11):  # frames at 100.0, 100.2, ..., 102.0
+        clock[0] = round(100 + i * 0.2, 1)
+        sup._schedule_detection(7)
+        frame_queue.release_detection_slot(redis_client, 7)  # worker done at once
+    assert sent == [100.0, 100.6, 101.0, 101.6, 102.0]
+
+
+def test_detection_interval_zero_detects_every_frame(app, redis_client, monkeypatch):
+    sent = []
+    celery = app.extensions["celery"]
+    monkeypatch.setattr(celery, "send_task", lambda name, **kw: sent.append(1))
+    sup = IngestSupervisor(app)
+    for _ in range(3):
+        sup._schedule_detection(8)
+        frame_queue.release_detection_slot(redis_client, 8)
+    assert len(sent) == 3

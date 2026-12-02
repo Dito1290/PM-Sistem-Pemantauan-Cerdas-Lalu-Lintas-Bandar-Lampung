@@ -288,3 +288,33 @@ def test_task_stores_live_frame_with_counted_boxes(app, redis_client, make_camer
     meta, _ = live_frame.read(redis_client, camera_id)
     assert meta["stored"] is False  # frames that are only shown live are published too
     assert redis_client.ttl(live_frame.live_key(camera_id)) > 0
+
+
+def test_live_view_shows_newer_preview_with_last_boxes(redis_client):
+    from citysight.pipeline import live_frame
+
+    boxes = [{"category": "car", "box": [0.1, 0.1, 0.2, 0.2]}]
+    live_frame.publish(redis_client, 4, b"detected", {"timestamp": "t", "total_vehicle": 1}, boxes,
+                       frame_at=100.0)
+    meta, image = live_frame.read(redis_client, 4)
+    assert image == b"detected" and meta["frame_at"] == 100.0 and "boxes_at" not in meta
+
+    live_frame.publish_preview(redis_client, 4, b"newer", 100.4)
+    meta, image = live_frame.read(redis_client, 4)
+    assert image == b"newer"
+    assert (meta["frame_at"], meta["boxes_at"], meta["boxes"]) == (100.4, 100.0, boxes)
+    assert meta["total_vehicle"] == 1  # counts stay those of the detected frame
+
+    live_frame.publish_preview(redis_client, 4, b"much newer", 100.0 + live_frame.BOX_MAX_LAG_SECONDS + 1)
+    meta, image = live_frame.read(redis_client, 4)
+    assert image == b"much newer" and meta["boxes"] == []  # worker far behind: no stale boxes
+
+    live_frame.publish_preview(redis_client, 4, b"older", 99.0)
+    assert live_frame.read(redis_client, 4)[1] == b"detected"
+
+
+def test_preview_alone_is_not_a_live_frame(redis_client):
+    from citysight.pipeline import live_frame
+
+    live_frame.publish_preview(redis_client, 9, b"preview", 100.0)
+    assert live_frame.read(redis_client, 9) is None  # no detection yet: nothing to count or draw

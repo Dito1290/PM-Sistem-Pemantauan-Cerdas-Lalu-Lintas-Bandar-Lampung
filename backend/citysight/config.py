@@ -76,6 +76,10 @@ class Config:
     # Every captured frame is detected and shown live; only the first frame of
     # each interval per camera is stored (advisor: one row per minute). 0 = all.
     DETECTION_SAVE_INTERVAL_SECONDS = _float("DETECTION_SAVE_INTERVAL_SECONDS", 60)
+    # 0 = YOLO on every captured frame. > 0 = YOLO at most this often per camera while the
+    # live view still shows every captured frame with the latest boxes (CPU-only servers,
+    # docs/DECISIONS.md section 14).
+    DETECTION_INTERVAL_SECONDS = _float("DETECTION_INTERVAL_SECONDS", 0)
     FRAME_QUEUE_MAX = _int("FRAME_QUEUE_MAX", 10)
     FRAME_MAX_AGE_SECONDS = _float("FRAME_MAX_AGE_SECONDS", 5.0)
     JPEG_QUALITY = _int("JPEG_QUALITY", 80)
@@ -236,6 +240,8 @@ def validate_config(config: dict) -> None:
         raise RuntimeError("FRAME_INTERVAL_SECONDS must be > 0.")
     if config["DETECTION_SAVE_INTERVAL_SECONDS"] < 0:
         raise RuntimeError("DETECTION_SAVE_INTERVAL_SECONDS must be >= 0.")
+    if config["DETECTION_INTERVAL_SECONDS"] < 0:
+        raise RuntimeError("DETECTION_INTERVAL_SECONDS must be >= 0.")
     if config["SERIBU_CAPTURE_MODE"] not in ("browser", "hls"):
         raise RuntimeError("SERIBU_CAPTURE_MODE must be 'browser' or 'hls'.")
     if config["SERIBU_CAPTURE_MODE"] == "hls" and not config["SERIBU_API_KEY"]:

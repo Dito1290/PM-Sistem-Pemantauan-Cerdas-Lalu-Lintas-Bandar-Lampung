@@ -309,6 +309,27 @@ Tambahan (19.20), pengamatan malam:
 
 Tanpa label manual, belum diketahui berapa tambahan deteksi yang benar. Dari pengecekan visual, conf 0,15 menangkap motor yang buram karena bergerak, tetapi juga menambah kotak kecil di kejauhan. imgsz 1280 menambah motor kecil, tetapi lebih lambat dan sempat kehilangan motor buram di dekat kamera. Gamma memperburuk hasil. Belum ada pengaturan yang diubah; keputusannya menunggu pengukuran dengan gambar malam berlabel (bersamaan dengan fine-tuning).
 
+## 14. Server tanpa GPU: tampilan 5 fps, YOLO lebih jarang (2026-12-01, percobaan)
+
+VPS dengan GPU sekitar Rp6-9 juta per bulan, jadi disiapkan jalan untuk server yang hanya punya CPU sambil tetap menampilkan 5 fps di 3 kamera.
+
+**Gambar kamera 1280 piksel**: Chrome kini menyalin frame Seribu Wajah paling lebar 1280 piksel (`CAPTURE_MAX_WIDTH` di `browser_capture.py`), bukan 1920. YOLO memakai 960, jadi akurasi tidak turun, sedangkan setiap langkah sesudahnya (JPEG di Chrome, base64, decode, Redis, worker) sekitar 2,25 kali lebih ringan. Dengan 3 kamera, CPU laptop turun dari 90-97% ke sekitar 70% dan hasil worker naik dari 2,1-2,5 ke 3,4-4,4 gambar per detik per kamera. Pemicu awalnya: kamera 1 dan 3 sempat beku saat RAM hampir habis; flag Chrome dari commit 90c8513 diuji dan bukan penyebabnya.
+
+**`DETECTION_INTERVAL_SECONDS`** (bawaan 0 = YOLO di setiap frame, seperti sebelumnya). Bila > 0, misalnya 0,5:
+- ingest tetap mengambil frame tiap `FRAME_INTERVAL_SECONDS` dan menyimpan setiap frame sebagai pratinjau (`camera:preview:<id>`), tetapi mengirim tugas YOLO paling sering tiap interval itu per kamera;
+- `live_frame.read` mengembalikan pratinjau terbaru dengan kotak dan hitungan dari deteksi terakhir (`meta.boxes_at`); kotak yang lebih tua dari 3 detik tidak digambar;
+- penyimpanan per menit dan indikasi anomali tidak berubah (aturannya berbasis detik, bukan jumlah frame).
+
+**Uji CPU** (laptop i5-12450HX, GPU disembunyikan, 60 gambar malam 3 kamera, dibandingkan dengan YOLO26m GPU sebagai acuan, bukan label manual):
+
+| Model (imgsz 960) | YOLO saja, 8 thread | Cocok dengan acuan | Motor | Sistem lengkap 3 kamera (Chrome ikut jalan) |
+|---|---|---|---|---|
+| YOLO26n | 15,1 gambar/s | 56% | 47% | YOLO 2,0 fps/kamera, kotak tertinggal ~0,6 s |
+| YOLO26s | 6,5 gambar/s | 74% | 80% | YOLO 1,0 fps/kamera, kotak tertinggal ~1,4 s |
+| YOLO26m | 2,2 gambar/s | acuan | acuan | tidak diuji (terlalu lambat) |
+
+Tampilan tetap 5,0 fps di ketiga kamera pada kedua uji. OpenVINO (dipaksa `intel:cpu`) justru lebih lambat daripada PyTorch di laptop Windows ini. Belum diuji: gambar siang, dan vCPU VPS yang biasanya lebih lambat daripada core laptop. Langkah berikutnya: fine-tuning model kecil dengan gambar Seribu Wajah.
+
 ## 15. Penangkapan kamera via HLS/FFmpeg, alternatif ringan Playwright (2026-12-02)
 
 Kamera Seribu Wajah sekarang bisa ditangkap dengan dua cara, dipilih global lewat

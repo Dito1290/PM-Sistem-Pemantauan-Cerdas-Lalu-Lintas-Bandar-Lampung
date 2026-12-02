@@ -63,7 +63,7 @@ def detect_latest_frame(camera_id: int) -> dict | None:
         save_interval = config["DETECTION_SAVE_INTERVAL_SECONDS"]
         if not _claim_save_slot(client, camera_id, frame.captured_at, save_interval):
             event = _live_event(camera_id, captured_at, counts)
-            live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config))
+            live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config), frame.captured_at)
             publish_detection(client, event)
             _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)
             return event
@@ -75,7 +75,7 @@ def detect_latest_frame(camera_id: int) -> dict | None:
         if detection is None:  # same frame already stored (retry)
             return None
         event = {**detection_to_dict(detection), "stored": True}
-        live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config))
+        live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config), frame.captured_at)
         publish_detection(client, event)
         _check_density(camera_id, detection, frame.jpeg)
         _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)

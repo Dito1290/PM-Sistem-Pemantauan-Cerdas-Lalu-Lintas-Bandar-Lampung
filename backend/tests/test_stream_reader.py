@@ -180,3 +180,21 @@ def test_opencv_reconnects_when_source_becomes_available(tmp_path, redis_client)
     finally:
         reader.stop()
         reader.join(3)
+
+
+def test_reader_keeps_previews_only_when_asked(redis_client):
+    from dataclasses import replace
+
+    from citysight.pipeline import live_frame
+
+    for preview, expected in ((False, 0), (True, 1)):
+        redis_client.delete(live_frame.preview_key(1))
+        reader = make_reader(redis_client, ScriptedFactory([FakeCapture(frames=None)]),
+                             settings=replace(FAST, live_preview=preview))
+        reader.start()
+        try:
+            assert wait_for(lambda: frame_queue.queue_length(redis_client, 1) > 2)
+            assert redis_client.exists(live_frame.preview_key(1)) == expected
+        finally:
+            reader.stop()
+            reader.join(2)
