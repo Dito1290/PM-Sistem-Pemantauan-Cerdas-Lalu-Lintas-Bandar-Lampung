@@ -25,3 +25,7 @@ backend/zones.json
 # Photos of anomaly indications kept by the backend (ANOMALY_PHOTO_DIR)
 backend/data/
 .DS_Store
+
+# Verification output frames from HLS capture scripts (CCTV images, not for commit)
+backend/bukti_*.jpg
+backend/tugu_live.jpg

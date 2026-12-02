@@ -92,6 +92,20 @@ class Config:
     # the public web player with Playwright. "chrome" uses the installed
     # Google Chrome; empty uses Playwright's Chromium (playwright install chromium).
     BROWSER_CHANNEL = os.getenv("BROWSER_CHANNEL", "")
+    # How to capture Seribu Wajah cameras:
+    #   "browser" (default) - Playwright web player, heavy (one Chrome per camera).
+    #   "hls"               - read the HLS stream directly with FFmpeg (much lighter).
+    # HLS needs a stream_token cookie, obtained by calling the camera-list API with
+    # SERIBU_API_KEY. The token lasts ~3 h; a reconnect refetches it. See
+    # citysight/pipeline/seribu_hls.py and docs/DECISIONS.md.
+    SERIBU_CAPTURE_MODE = os.getenv("SERIBU_CAPTURE_MODE", "browser").strip().lower()
+    SERIBU_API_URL = os.getenv("SERIBU_API_URL", "https://api-newseribuwajah.bandarlampungkota.go.id/cctvs")
+    SERIBU_API_KEY = os.getenv("SERIBU_API_KEY", "")
+    # The API's streamUrl points at stream-new... but that host answers 525; the
+    # web player loads the path from the main origin, which proxies the stream and
+    # accepts the stream_token cookie. Verified 2026-12-02: main origin -> 200 #EXTM3U.
+    SERIBU_STREAM_BASE = os.getenv("SERIBU_STREAM_BASE", "https://seribuwajah.bandarlampungkota.go.id")
+    SERIBU_REFERER = os.getenv("SERIBU_REFERER", "https://seribuwajah.bandarlampungkota.go.id/")
 
     # --- YOLO ------------------------------------------------------------
     # No default weights ship with the repo; the variant (YOLOv8n / YOLO11n /
@@ -220,6 +234,10 @@ def validate_config(config: dict) -> None:
         raise RuntimeError("FRAME_INTERVAL_SECONDS must be > 0.")
     if config["DETECTION_SAVE_INTERVAL_SECONDS"] < 0:
         raise RuntimeError("DETECTION_SAVE_INTERVAL_SECONDS must be >= 0.")
+    if config["SERIBU_CAPTURE_MODE"] not in ("browser", "hls"):
+        raise RuntimeError("SERIBU_CAPTURE_MODE must be 'browser' or 'hls'.")
+    if config["SERIBU_CAPTURE_MODE"] == "hls" and not config["SERIBU_API_KEY"]:
+        raise RuntimeError("SERIBU_CAPTURE_MODE=hls needs SERIBU_API_KEY (the camera-list API key).")
     if "*" in config["FRONTEND_ORIGINS"]:
         raise RuntimeError("FRONTEND_ORIGINS must list explicit origins, not '*'.")
     if config["ANOMALY_DENSITY_RATIO"] <= 1 or config["ANOMALY_DENSITY_MIN_FRAMES"] < 1:

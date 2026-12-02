@@ -308,3 +308,46 @@ Tambahan (19.20), pengamatan malam:
 \* GPU dipakai bersama worker yang sedang berjalan.
 
 Tanpa label manual, belum diketahui berapa tambahan deteksi yang benar. Dari pengecekan visual, conf 0,15 menangkap motor yang buram karena bergerak, tetapi juga menambah kotak kecil di kejauhan. imgsz 1280 menambah motor kecil, tetapi lebih lambat dan sempat kehilangan motor buram di dekat kamera. Gamma memperburuk hasil. Belum ada pengaturan yang diubah; keputusannya menunggu pengukuran dengan gambar malam berlabel (bersamaan dengan fine-tuning).
+
+## 15. Penangkapan kamera via HLS/FFmpeg, alternatif ringan Playwright (2026-12-02)
+
+Kamera Seribu Wajah sekarang bisa ditangkap dengan dua cara, dipilih global lewat
+`SERIBU_CAPTURE_MODE`:
+
+- **`browser` (bawaan):** Playwright + Chrome headless, satu Chrome per kamera. Berat
+  (lihat bagian 14). Tetap dipertahankan sebagai fallback.
+- **`hls`:** membaca langsung stream HLS kamera dengan **ffmpeg sistem** sebagai
+  subprocess, tanpa Chrome. Jauh lebih ringan (RAM & CPU).
+
+**OpenCV tidak dihapus.** Proyek tetap memakai `opencv-python-headless` untuk encode/
+decode JPEG, baca file/RTSP (`cv2.VideoCapture`), dan menggambar zona/box. Mode HLS
+hanya **menambah** kebutuhan ffmpeg sistem, bukan mengganti OpenCV.
+
+**Kenapa subprocess ffmpeg, bukan `cv2.VideoCapture`:** ffmpeg yang dibundel paket
+`opencv-python` di Windows dibangun tanpa HTTPS/TLS, jadi tak bisa membuka stream
+`https://...index.m3u8` sama sekali (diverifikasi 2026-12-02: cv2 gagal instan, sedangkan
+`requests` dan ffmpeg sistem sama-sama dapat 200). Karena itu mode HLS memanggil ffmpeg
+sistem (di PATH, atau env `FFMPEG_BINARY`), membaca frame BGR mentah dari stdout-nya.
+
+**Autentikasi stream:** host stream membalas 401 untuk permintaan anonim; situs publik
+membukanya dengan cookie `stream_token` berumur ~3 jam yang diberikan API daftar kamera
+untuk `x-api-key` (`SERIBU_API_KEY`). Cookie itu dikirim ke ffmpeg sebagai header. `.m3u8`
+diambil dari origin utama (`seribuwajah...`), bukan subdomain `stream-new...` yang membalas
+525.
+
+**Prasyarat:**
+- ffmpeg sistem dengan TLS. Windows: `winget install Gyan.FFmpeg`. Linux/VPS: `apt install ffmpeg`.
+- `SERIBU_CAPTURE_MODE=hls` + `SERIBU_API_KEY` terisi. Tanpa ffmpeg, mode hls gagal-connect
+  dan jatuh ke loop reconnect StreamReader.
+
+**Tetap jalan tanpa perubahan:** zona jalan (koordinat relatif 0..1), semua aturan anomali
+(berbasis detik), penyimpanan per menit, foto peringatan, review operator, SSE, dan Telegram.
+Yang berganti hanya sumber frame; pipeline sesudahnya identik. Ukuran frame diseragamkan ke
+lebar maks 1280 (`CAPTURE_MAX_WIDTH`), sama seperti mode browser.
+
+**Kesiapan 24/7:** ffmpeg dijalankan dengan `-re` (mengikuti irama real-time seperti
+pemutar), plus `-reconnect`. Sesi didaur ulang tiap `SERIBU_SESSION_MAX_SECONDS` (bawaan
+9000 dtk = 2,5 jam, di bawah umur token ~3 jam) agar selalu memakai token segar; saat daur
+ulang, `grab()` melaporkan putus dan StreamReader membuka ulang dengan token baru. Untuk
+soak test cepat tanpa menunggu berjam-jam: set `SERIBU_SESSION_MAX_SECONDS=60` sebelum
+menjalankan proses, lalu amati siklus re-autentikasi di log.
