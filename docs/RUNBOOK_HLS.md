@@ -147,9 +147,100 @@ belum terpasang, rollback `browser` tidak akan jalan di sana — maka:
 
 ---
 
-## 7. Opsi Docker Compose (permintaan rekan — deliverable terpisah)
+## 7. Deploy dengan Docker Compose (VPS, full stack CPU)
 
-Rekan menyewa VPS dan ingin `docker-compose`. Ini belum dibuat di repo. Bila diperlukan,
-disusun terpisah: `Dockerfile` (image dengan **ffmpeg** terpasang untuk worker/ingest),
-`docker-compose.yml` (api, worker, beat, ingest, + Postgres & Redis bila ingin satu
-paket). Catatan kunci: ffmpeg wajib ada **di dalam image**, bukan hanya di host.
+`docker-compose.yml` di root menjalankan semuanya di satu host:
+
+| Service | Isi |
+|---|---|
+| `db` | PostgreSQL 17, data di volume `pgdata` |
+| `redis` | Redis 7 (antrean frame, live frame, broker Celery) |
+| `api` | `flask db upgrade` lalu gunicorn (gthread, 2 worker x 32 thread) |
+| `worker` | Celery YOLO (`--pool=threads --concurrency 3`) |
+| `beat` | Celery Beat (agregasi statistik, anomali) |
+| `ingest` | penangkap kamera HLS (ffmpeg ada di dalam image) |
+| `web` | nginx: build frontend + proxy `/api` ke `api` (buffering mati untuk SSE/MJPEG) |
+
+Hanya `web` yang membuka port ke luar (`WEB_PORT`, default 80). `db`, `redis`, dan `api`
+tidak terbuka ke internet. api/worker/beat/ingest memakai **satu image** backend
+(`backend/Dockerfile`, torch versi CPU).
+
+**Mode `browser` (Playwright) tidak tersedia di image ini** (Chromium tidak dipasang).
+Rollback ke Playwright di VPS Docker berarti menambah `playwright install --with-deps chromium`
+ke `backend/Dockerfile`, atau menjalankan penangkapan dari laptop.
+
+### 7.1 Persiapan sekali di VPS
+
+```bash
+# Docker Engine + plugin compose (Ubuntu/Debian)
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER   # logout/login sekali
+
+git clone <repo> citysight && cd citysight
+git checkout feat/hls-capture    # atau main setelah merge
+
+# .env untuk compose (di samping docker-compose.yml): password Postgres, URL-safe
+echo "POSTGRES_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')" > .env
+# WEB_PORT=8080   # tambahkan bila port 80 sudah dipakai nginx/aplikasi lain di host
+
+# .env aplikasi
+cp backend/.env.example backend/.env
+nano backend/.env
+```
+
+Isi `backend/.env` minimal: `SECRET_KEY`, `JWT_SECRET_KEY`, `SERIBU_API_KEY`,
+`FRONTEND_ORIGINS=http://<ip-atau-domain-vps>`, dan untuk CPU:
+
+```
+YOLO_MODEL_PATH=models/yolo26n.pt
+YOLO_DEVICE=cpu
+DETECTION_INTERVAL_SECONDS=0.5
+```
+
+`DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL`, `TRUSTED_PROXY_COUNT`,
+`ANOMALY_ZONES_FILE`, dan `ANOMALY_PHOTO_DIR` di `backend/.env` **diabaikan**: compose
+menimpanya agar mengarah ke container.
+
+File di luar git, salin manual ke VPS (mis. `scp`):
+- bobot YOLO ke `backend/models/` (mis. `yolo26n.pt`);
+- zona jalan (opsional) ke `backend/data/zones.json`. Id kamera di DB baru bisa berbeda
+  dari laptop; atur ulang zona bila perlu.
+
+### 7.2 Jalankan
+
+```bash
+docker compose up -d --build
+docker compose ps                 # semua "running"/"healthy"
+docker compose logs -f api ingest worker
+```
+
+Build pertama lama (torch CPU, ±1-2 GB unduhan). Lalu buat admin dan kamera:
+
+```bash
+docker compose exec api flask --app wsgi users create --username admin --email admin@example.org --role admin
+```
+
+Tambahkan 3 kamera (id Seribu Wajah 31, 313, 310) lewat dashboard admin, dengan
+`stream_url` `https://seribuwajah.bandarlampungkota.go.id/list?cctv=<id>`. Dalam ±10 detik
+(`CAMERA_SYNC_INTERVAL_SECONDS`) ingest membuka stream-nya.
+
+### 7.3 Verifikasi
+
+```bash
+curl -s http://localhost:${WEB_PORT:-80}/api/health      # semua "ok"
+docker compose top ingest | grep -c ffmpeg                # 3, satu per kamera
+docker compose logs ingest | grep "stream opened"         # 3 baris
+```
+
+Buka `http://<ip-vps>/`: peta kamera tampil, panel utama mengalir mulus (MJPEG).
+
+### 7.4 Update, rollback, berhenti
+
+```bash
+git pull && docker compose up -d --build     # update kode
+docker compose restart ingest worker         # setelah ubah backend/.env
+docker compose down                          # berhenti; data DB tetap di volume pgdata
+```
+
+Rollback kode: `git checkout <commit-lama> && docker compose up -d --build`.
+**Jangan** `docker compose down -v` kecuali memang ingin menghapus seluruh data database.

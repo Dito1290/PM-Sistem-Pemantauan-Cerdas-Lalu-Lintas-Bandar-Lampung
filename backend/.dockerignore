@@ -1,0 +1,16 @@
+.venv
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+.pytest_cache
+citysight_backend.egg-info
+instance
+tests
+models/*.pt
+data
+zones.json
+celerybeat-schedule*
+*.jpg
+.DS_Store
