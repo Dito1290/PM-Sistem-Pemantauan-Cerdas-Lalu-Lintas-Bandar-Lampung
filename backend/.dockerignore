@@ -9,6 +9,7 @@ citysight_backend.egg-info
 instance
 tests
 models/*.pt
+models/*_openvino_model
 data
 zones.json
 celerybeat-schedule*

@@ -8,3 +8,5 @@
 # then set YOLO_DEVICE=0 (docs/DECISIONS.md section 6).
 -r requirements.txt
 ultralytics>=8.3
+# Runs models exported with `yolo export format=openvino` (YOLO_MODEL_PATH=models/<name>_openvino_model).
+openvino>=2024.0

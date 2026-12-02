@@ -179,8 +179,10 @@ _local = threading.local()
 
 
 def load_model(path: str) -> Any:
+    """``path`` is a weights file (.pt) or an exported model folder such as
+    ``models/yolo26n_openvino_model`` (faster on Intel CPUs)."""
     weights = Path(path)
-    if not weights.is_file():
+    if not weights.exists():
         raise ModelUnavailable(
             f"YOLO weights not found at '{weights}'. Place the chosen model file there "
             "(see docs/DECISIONS.md); automatic download is disabled."
