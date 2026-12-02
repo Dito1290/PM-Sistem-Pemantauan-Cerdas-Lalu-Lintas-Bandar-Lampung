@@ -11,7 +11,7 @@ const BLOCKS = [
   },
   {
     title: "Rekaman tidak disimpan",
-    body: "Frame hanya singgah beberapa detik di antrean untuk dibaca model. Yang masuk basis data hanya jumlah kendaraan per jenis dan waktunya.",
+    body: "Frame hanya singgah beberapa detik di antrean untuk dibaca model. Yang masuk basis data hanya jumlah kendaraan per jenis dan waktunya, ditambah satu foto saat sebuah peringatan anomali dimulai.",
   },
 ];
 

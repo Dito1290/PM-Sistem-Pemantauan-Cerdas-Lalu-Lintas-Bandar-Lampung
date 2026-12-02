@@ -174,12 +174,12 @@ export function Capabilities() {
         <Tile
           tone="field"
           layout="row-span-2 lg:col-span-3 lg:row-span-4 lg:col-start-7 lg:row-start-7"
-          name="Ambang keyakinan 0,70"
-          line="Deteksi yang ragu tidak ikut dihitung."
+          name="Empat indikasi anomali"
+          line="Kepadatan tidak wajar, kamera mati, kendaraan berhenti, dan orang di lajur dikirim ke operator."
           order={2}
         >
           <span className="inline-block bg-ground px-[0.25em] text-[2rem] font-medium text-ink lg:text-head" style={tabular}>
-            ≥ 0,70
+            4
           </span>
         </Tile>
 
