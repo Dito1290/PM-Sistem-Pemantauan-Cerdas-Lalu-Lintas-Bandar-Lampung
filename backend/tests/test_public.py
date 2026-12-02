@@ -48,6 +48,19 @@ def test_frame_returns_jpeg_only_for_active_cameras(client, make_camera, redis_c
     assert client.get(f"/api/public/cameras/{inactive}/frame.jpg").status_code == 404
 
 
+def test_stream_pushes_frame_as_mjpeg_part(client, make_camera, redis_client):
+    camera_id = make_camera()
+    live_frame.publish(redis_client, camera_id, b"jpeg-bytes", EVENT, [])
+
+    res = client.get(f"/api/public/cameras/{camera_id}/stream.mjpg", buffered=False)
+    assert res.status_code == 200
+    assert res.mimetype == "multipart/x-mixed-replace"
+    part = next(res.response)
+    assert part.startswith(b"--frame\r\nContent-Type: image/jpeg\r\n")
+    assert part.endswith(b"\r\n\r\njpeg-bytes\r\n")
+    res.close()
+
+
 def test_live_frame_ttl_is_configurable(redis_client):
     live_frame.publish(redis_client, 1, b"x", EVENT, [], ttl=120)
     assert 60 < redis_client.ttl(live_frame.live_key(1)) <= 120

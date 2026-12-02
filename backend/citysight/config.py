@@ -93,12 +93,12 @@ class Config:
     # Google Chrome; empty uses Playwright's Chromium (playwright install chromium).
     BROWSER_CHANNEL = os.getenv("BROWSER_CHANNEL", "")
     # How to capture Seribu Wajah cameras:
-    #   "browser" (default) - Playwright web player, heavy (one Chrome per camera).
-    #   "hls"               - read the HLS stream directly with FFmpeg (much lighter).
+    #   "hls" (default) - read the HLS stream directly with a system FFmpeg (light, no Chrome).
+    #   "browser"       - Playwright web player, heavy (one Chrome per camera); fallback/rollback.
     # HLS needs a stream_token cookie, obtained by calling the camera-list API with
-    # SERIBU_API_KEY. The token lasts ~3 h; a reconnect refetches it. See
-    # citysight/pipeline/seribu_hls.py and docs/DECISIONS.md.
-    SERIBU_CAPTURE_MODE = os.getenv("SERIBU_CAPTURE_MODE", "browser").strip().lower()
+    # SERIBU_API_KEY, plus a system ffmpeg that supports HTTPS. The token lasts ~3 h; a
+    # reconnect refetches it. See citysight/pipeline/seribu_hls.py and docs/DECISIONS.md.
+    SERIBU_CAPTURE_MODE = os.getenv("SERIBU_CAPTURE_MODE", "hls").strip().lower()
     SERIBU_API_URL = os.getenv("SERIBU_API_URL", "https://api-newseribuwajah.bandarlampungkota.go.id/cctvs")
     SERIBU_API_KEY = os.getenv("SERIBU_API_KEY", "")
     # The API's streamUrl points at stream-new... but that host answers 525; the
@@ -193,6 +193,8 @@ class TestingConfig(Config):
     LOGIN_MAX_ATTEMPTS = 5
     BCRYPT_ROUNDS = 4  # speed only; production default stays 12
     ALLOW_FILE_SOURCES = True
+    # Tests mock the capture entirely; stay on "browser" so no SERIBU_API_KEY is required.
+    SERIBU_CAPTURE_MODE = "browser"
     TELEGRAM_BOT_TOKEN = ""
     TELEGRAM_CHAT_ID = ""
     DETECTION_SAVE_INTERVAL_SECONDS = 0  # existing tests expect one row per frame

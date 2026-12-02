@@ -39,7 +39,7 @@ export function CameraMap() {
   const [activeId, setActiveId] = useState(CAMERAS[0].id);
   const camera = CAMERAS.find((c) => c.id === activeId) ?? CAMERAS[0];
   const live = usePublicCameras();
-  const real = live.get(camera.code);
+  const real = live.get(camera.name);
   const sample = useSampleCounts(camera.typical);
   const counts = real?.counts ?? sample;
   const total = counts.car + counts.motorcycle + counts.bus + counts.truck;
@@ -92,7 +92,7 @@ export function CameraMap() {
                 eventHandlers={{ click: () => setActiveId(c.id) }}
               >
                 <Popup minWidth={260} maxWidth={320} autoPanPadding={[16, 16]}>
-                  <CameraPopup sample={c} camera={live.get(c.code)} />
+                  <CameraPopup sample={c} camera={live.get(c.name)} />
                 </Popup>
               </Marker>
             ))}
@@ -167,10 +167,14 @@ function formatTime(iso: string | null): string {
   return new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-/** Big, clear view of the selected camera's newest frame, in the side panel. */
+/** Big, clear view of the selected camera's live feed, in the side panel.
+ * Uses the MJPEG stream (multipart/x-mixed-replace): one connection, the server
+ * pushes each new frame and the browser swaps them with no flicker — unlike
+ * polling frame.jpg, which re-downloads and blanks between frames. Only the
+ * selected camera opens a stream; the small map cards keep the light 2 s poll. */
 function LiveFrame({ camera }: { camera?: PublicCamera }) {
   const [broken, setBroken] = useState(false);
-  const src = camera?.hasFrame ? frameUrl(camera) : null;
+  const src = camera?.hasFrame ? `/api/public/cameras/${camera.id}/stream.mjpg` : null;
   useEffect(() => setBroken(false), [src]);
   if (!src || broken) {
     return (

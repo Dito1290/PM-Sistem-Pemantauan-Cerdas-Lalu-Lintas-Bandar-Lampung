@@ -6,7 +6,9 @@ pipeline state or history.
 """
 from __future__ import annotations
 
-from flask import Blueprint, Response, current_app
+import time
+
+from flask import Blueprint, Response, current_app, stream_with_context
 from sqlalchemy import select
 
 from ..errors import ApiError
@@ -121,3 +123,38 @@ def frame(camera_id: int):
     meta, jpeg = live
     return Response(_draw_boxes(jpeg, meta.get("boxes") or [], camera_id), mimetype="image/jpeg",
                      headers={"Cache-Control": "no-store"})
+
+
+# One live stream pushes frames over a single connection, so the browser swaps
+# them with no flicker (unlike polling frame.jpg, which re-downloads each time).
+_STREAM_BOUNDARY = "frame"
+_STREAM_POLL_SECONDS = 0.15  # read Redis a bit faster than the 0.2 s capture
+
+
+@bp.get("/cameras/<int:camera_id>/stream.mjpg")
+def stream(camera_id: int):
+    """MJPEG (multipart/x-mixed-replace) live view: the newest counted frame with
+    its boxes, pushed as it changes. Meant for the one camera the user is watching."""
+    _active_camera(camera_id)
+    redis = get_redis(current_app.config["REDIS_URL"])
+
+    @stream_with_context
+    def frames():
+        boundary = f"--{_STREAM_BOUNDARY}\r\n".encode()
+        last_sent = None
+        while True:
+            live = live_frame.read(redis, camera_id)
+            if live is not None:
+                meta, jpeg = live
+                stamp = meta.get("frame_at") or meta.get("timestamp")
+                if stamp != last_sent:  # only push when a new frame arrived
+                    last_sent = stamp
+                    img = _draw_boxes(jpeg, meta.get("boxes") or [], camera_id)
+                    yield (boundary + b"Content-Type: image/jpeg\r\n"
+                           + f"Content-Length: {len(img)}\r\n\r\n".encode()
+                           + img + b"\r\n")
+            time.sleep(_STREAM_POLL_SECONDS)
+
+    return Response(frames(),
+                    mimetype=f"multipart/x-mixed-replace; boundary={_STREAM_BOUNDARY}",
+                    headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
