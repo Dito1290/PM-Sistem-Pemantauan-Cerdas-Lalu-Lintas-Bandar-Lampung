@@ -1,4 +1,9 @@
-"""Celery task: count vehicles in the newest buffered frame of one camera."""
+"""Celery task: count vehicles in the newest buffered frame of one camera.
+
+Every frame is detected and sent to the live dashboard (SSE), but only the
+first frame of each DETECTION_SAVE_INTERVAL_SECONDS bucket per camera is
+stored in PostgreSQL (advisor: one row per camera per minute). 0 stores all.
+"""
 from __future__ import annotations
 
 import logging
@@ -11,12 +16,14 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from ..extensions import db
-from ..pipeline import camera_state, frame_queue
+from ..pipeline import camera_state, frame_queue, live_frame, people_on_road, stopped_vehicle
 from ..pipeline.detector import ModelConfigError, ModelUnavailable, get_detector
 from ..redis_client import get_redis
+from ..services import anomaly_service
 from ..services.detection_service import save_detection
 from ..services.realtime import publish_detection
 from ..services.serializers import detection_to_dict
+from ..timeutil import isoformat
 
 log = logging.getLogger(__name__)
 DETECT_TASK = "citysight.detect_latest_frame"
@@ -51,13 +58,27 @@ def detect_latest_frame(camera_id: int) -> dict | None:
             log.warning("Camera %s: dropped stale frame (%.1fs old)", camera_id, frame.age)
             return None
 
-        counts = get_detector(config).detect(decode_jpeg(frame.jpeg))
+        counts, boxes = get_detector(config).detect_with_boxes(decode_jpeg(frame.jpeg))
         captured_at = datetime.fromtimestamp(frame.captured_at, tz=timezone.utc)
-        detection = save_detection(camera_id, captured_at, counts)
+        save_interval = config["DETECTION_SAVE_INTERVAL_SECONDS"]
+        if not _claim_save_slot(client, camera_id, frame.captured_at, save_interval):
+            event = _live_event(camera_id, captured_at, counts)
+            live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config), frame.captured_at)
+            publish_detection(client, event)
+            _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)
+            return event
+        try:
+            detection = save_detection(camera_id, captured_at, counts)
+        except OperationalError:
+            _release_save_slot(client, camera_id, frame.captured_at, save_interval)  # next frame retries
+            raise
         if detection is None:  # same frame already stored (retry)
             return None
-        event = detection_to_dict(detection)
+        event = {**detection_to_dict(detection), "stored": True}
+        live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config), frame.captured_at)
         publish_detection(client, event)
+        _check_density(camera_id, detection, frame.jpeg)
+        _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)
         try:
             client.hset(camera_state.state_key(camera_id), mapping={"last_inference_error": ""})
         except redis.RedisError:
@@ -86,6 +107,94 @@ def detect_latest_frame(camera_id: int) -> dict | None:
         except redis.RedisError:
             pass
     return None
+
+
+def _claim_save_slot(client, camera_id: int, captured_at: float, interval: float) -> bool:
+    """True for the first frame of this camera in its time bucket (atomic across workers).
+
+    If Redis cannot answer, the frame is stored: a few extra rows are better
+    than a gap in the history.
+    """
+    if interval <= 0:
+        return True
+    try:
+        return bool(client.set(_save_key(camera_id, captured_at, interval), 1, nx=True, ex=int(interval * 2) + 1))
+    except redis.RedisError:
+        return True
+
+
+def _release_save_slot(client, camera_id: int, captured_at: float, interval: float) -> None:
+    if interval <= 0:
+        return
+    try:
+        client.delete(_save_key(camera_id, captured_at, interval))
+    except redis.RedisError:
+        pass
+
+
+def _save_key(camera_id: int, captured_at: float, interval: float) -> str:
+    return f"camera:saved:{camera_id}:{int(captured_at // interval)}"
+
+
+def _live_ttl(config) -> int:
+    """Keep the live frame until well after the next one is due (one-shot mode: ~1 per minute)."""
+    return max(live_frame.TTL_SECONDS, int(config["FRAME_INTERVAL_SECONDS"] * 4))
+
+
+def _live_event(camera_id: int, captured_at: datetime, counts) -> dict:
+    """Same shape as a stored detection, for frames that are only shown live."""
+    return {
+        "id": None,
+        "camera_id": camera_id,
+        "timestamp": isoformat(captured_at),
+        "car_count": counts.car,
+        "motorcycle_count": counts.motorcycle,
+        "bus_count": counts.bus,
+        "truck_count": counts.truck,
+        "total_vehicle": counts.total,
+        "stored": False,
+    }
+
+
+def _check_density(camera_id: int, detection, jpeg: bytes) -> None:
+    """The detection is already stored; an anomaly failure must not undo it."""
+    try:
+        anomaly_service.evaluate_density(camera_id, detection.timestamp, detection.total_vehicle, jpeg)
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        log.exception("Camera %s: anomaly check failed", camera_id)
+
+
+def _check_stopped(config, camera_id: int, captured_at: datetime, boxes: list[dict], jpeg: bytes) -> None:
+    """Every detected frame feeds the live monitors (stopped vehicle, people on the
+    road) of its camera. Cameras without a road zone are not checked."""
+    try:
+        zones = stopped_vehicle.zones_from(config["ANOMALY_ZONES_FILE"])
+        zone = zones.get(camera_id)
+        if zone is None:
+            return
+        from zoneinfo import ZoneInfo
+
+        disabled = zones.disabled(camera_id, captured_at.astimezone(ZoneInfo(config["REPORT_TIMEZONE"])).time())
+        t = captured_at.timestamp()
+        vehicles = [b for b in boxes if b["category"] not in ("person", "bicycle")]
+        min_height = config["ANOMALY_MIN_BOX_HEIGHT"]
+        if "stopped_vehicle" not in disabled:
+            monitor, created = stopped_vehicle.monitor_for(camera_id, config["ANOMALY_STOPPED_SECONDS"], min_height)
+            with monitor.lock:
+                stopped = monitor.update(t, vehicles, zone)
+                anomaly_service.evaluate_stopped(camera_id, captured_at, stopped, monitor,
+                                                 monitor_created=created, photo_jpeg=jpeg)
+        if config.get("YOLO_PERSON_CLASS") and "people_on_road" not in disabled:
+            people, created = people_on_road.monitor_for(
+                camera_id, config["ANOMALY_PEOPLE_MIN"], config["ANOMALY_PEOPLE_SECONDS"], min_height)
+            with people.lock:
+                report = people.update(t, boxes, zone)
+                anomaly_service.evaluate_people(camera_id, captured_at, report, people,
+                                                monitor_created=created, photo_jpeg=jpeg)
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        log.exception("Camera %s: live anomaly check failed", camera_id)
 
 
 def _record_inference_error(client, camera_id: int, message: str) -> None:

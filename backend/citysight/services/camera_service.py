@@ -51,7 +51,9 @@ def _check_url(url: str) -> str:
 
 
 def _ensure_activation_allowed(exclude_id: int | None = None) -> None:
-    db.session.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _ACTIVE_LOCK_ID})
+    # SQLite (local runs) serialises writers by itself and has no advisory locks.
+    if db.session.get_bind().dialect.name != "sqlite":
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _ACTIVE_LOCK_ID})
     query = select(func.count()).select_from(Camera).where(
         Camera.deleted_at.is_(None), Camera.status == "active"
     )

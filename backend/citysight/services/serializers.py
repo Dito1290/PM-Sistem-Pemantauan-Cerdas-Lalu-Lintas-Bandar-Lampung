@@ -1,7 +1,7 @@
 """JSON shapes shared by the REST API and realtime events."""
 from __future__ import annotations
 
-from ..models import Camera, Detection, HourlyStat
+from ..models import Anomaly, Camera, Detection, HourlyStat
 from ..timeutil import isoformat
 
 
@@ -49,3 +49,31 @@ def hourly_to_dict(stat: HourlyStat) -> dict:
         "max_vehicle": stat.max_vehicle,
         "total_detections": stat.total_detections,
     }
+
+
+def anomaly_to_dict(anomaly: Anomaly, camera_name: str | None = None) -> dict:
+    return {
+        "id": anomaly.id,
+        "camera_id": anomaly.camera_id,
+        "camera_name": camera_name,
+        "type": anomaly.type,
+        "status": "active" if anomaly.is_active else "ended",
+        "started_at": isoformat(anomaly.started_at),
+        "ended_at": isoformat(anomaly.ended_at),
+        "message": anomaly.message,
+        "details": anomaly.details,
+        "photo_url": f"/api/anomalies/{anomaly.id}/photo" if _has_photo(anomaly.id) else None,
+        "review": None if anomaly.review_verdict is None else {
+            "verdict": anomaly.review_verdict,
+            "note": anomaly.review_note,
+            "by": anomaly.reviewed_by,
+            "at": isoformat(anomaly.reviewed_at),
+        },
+    }
+
+
+def _has_photo(anomaly_id: int) -> bool:
+    from .anomaly_service import photo_path
+
+    path = photo_path(anomaly_id)
+    return path is not None and path.is_file()

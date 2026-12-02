@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import signal
 import threading
+import time
 
 from flask import Flask
 from sqlalchemy import select
@@ -33,8 +34,16 @@ class IngestSupervisor:
         self.scheduler = scheduler or self._schedule_detection
         self.readers: dict[int, StreamReader] = {}
         self.stop_event = threading.Event()
+        self.detection_due: dict[int, float] = {}  # DETECTION_INTERVAL_SECONDS pacing per camera
 
     def _schedule_detection(self, camera_id: int) -> None:
+        # With DETECTION_INTERVAL_SECONDS > 0 most frames are only shown live (preview);
+        # the worker still takes the newest queued frame. Due times advance by the
+        # interval rather than from "now", so 0.5 s on a 0.2 s capture gives ~2 per second.
+        interval = self.config["DETECTION_INTERVAL_SECONDS"]
+        now = time.monotonic()
+        if interval > 0 and now < self.detection_due.get(camera_id, 0.0):
+            return
         if frame_queue.claim_detection_slot(self.redis, camera_id):
             celery = self.app.extensions["celery"]
             try:
@@ -44,6 +53,10 @@ class IngestSupervisor:
             except Exception:
                 frame_queue.release_detection_slot(self.redis, camera_id)
                 raise
+            if interval > 0:
+                # After a pause (worker busy), restart from now instead of firing twice in a row.
+                due = self.detection_due.get(camera_id, now)
+                self.detection_due[camera_id] = max(due + interval, now + interval / 2)
 
     def desired_cameras(self) -> dict[int, str]:
         with self.app.app_context():

@@ -286,6 +286,29 @@
 }
 .camera-pin[data-active="true"] { transform: scale(1.45); }
 .camera-pin[data-active="false"] { opacity: 0.75; }
+.city-map .leaflet-popup-content-wrapper {
+  border-radius: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+}
+.city-map .leaflet-popup-tip { background: var(--color-ground); }
+.city-map .leaflet-popup-content { margin: 12px; font-size: 13px; line-height: 1.4; }
+.camera-popup { display: grid; gap: 8px; }
+.camera-popup img,
+.camera-popup-empty {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-surface-2);
+}
+.camera-popup-empty {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  text-align: center;
+  color: var(--color-muted);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

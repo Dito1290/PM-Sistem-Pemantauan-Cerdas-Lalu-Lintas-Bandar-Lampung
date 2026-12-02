@@ -4,16 +4,17 @@
 
 | | |
 |---|---|
-| File | `yolo26n.pt` (YOLO26n, bobot COCO, belum dilatih ulang) |
+| File | `yolo26m.pt` (YOLO26m, bobot COCO, belum dilatih ulang). Diganti dari YOLO26n pada 2026-11-02, lihat bagian 6 |
 | Versi Ultralytics saat diuji | 8.4.191 |
-| SHA-256 | `9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef` |
+| SHA-256 | `401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7` |
+| Model sebelumnya | `yolo26n.pt`, SHA-256 `9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef` |
 | Lokasi di server | `backend/models/yolo.pt` (tidak masuk git, lihat `.gitignore`) |
 
 Cara mendapatkan file, dari folder `backend` dengan venv aktif:
 
 ```bash
-python -c "from ultralytics import YOLO; YOLO('yolo26n.pt')"
-move yolo26n.pt models\yolo.pt        # Linux/macOS: mv yolo26n.pt models/yolo.pt
+python -c "from ultralytics import YOLO; YOLO('yolo26m.pt')"
+move yolo26m.pt models\yolo.pt        # Linux/macOS: mv yolo26m.pt models/yolo.pt
 certutil -hashfile models\yolo.pt SHA256   # Linux/macOS: sha256sum models/yolo.pt
 ```
 
@@ -33,7 +34,7 @@ Diukur dengan `VehicleDetector` backend pada video uji Malioboro (300 gambar) da
 | Hanoi | 640 | 0,25 | ya | 2,06 | 0,69 | 0,33 | 0,03 | 3,11 | 62 |
 | Hanoi | 960 | 0,25 | ya | 1,99 | 1,24 | 0,37 | 0,04 | 3,64 | 87 |
 
-Keputusan sementara:
+Keputusan sementara (diperbarui di bagian 6 setelah diuji pada rekaman Seribu Wajah):
 
 1. **`YOLO_CONFIDENCE=0.70` dipertahankan** karena nilai proposal. Catatan: pada nilai ini hampir semua motor tidak terdeteksi (0,10 per gambar di Malioboro, 0 di Hanoi), sedangkan 0,25 menangkap 4 kali (Malioboro) sampai 9 kali (Hanoi) lebih banyak kendaraan. Nilai akhir ditentukan bersama dosen setelah uji AI-01 pada rekaman Bandar Lampung.
 2. **`YOLO_AGNOSTIC_NMS=true` dipertahankan** sesuai proposal Bab 5.2.1 d. Mematikannya hampir tidak menambah motor; tambahannya sebagian besar label truk ganda pada mobil yang sama.
@@ -49,3 +50,325 @@ Sekarang gambar dilepas mengikuti kecepatan asli video seperti pemutar siaran, l
 
 1. `pip install -r requirements-ml.txt` membuat Ultralytics memasang `opencv-python` 5.0, yang menimpa `opencv-python-headless==4.11.0.86` di folder `cv2` yang sama. Setelah instal, jalankan `pip install --force-reinstall --no-deps opencv-python-headless==4.11.0.86` supaya versi yang dikunci yang terpakai.
 2. Di Windows, path video lokal seperti `C:\video\a.mp4` sebelumnya dianggap URL dengan skema `c`, sehingga video tidak diulang dan pengujian `test_opencv_file_source_sampled_at_five_fps` gagal. Sudah diperbaiki di `pipeline/sources.py`.
+
+## 5. Kamera Seribu Wajah lewat pemutar web (2026-11-02)
+
+Permintaan langsung ke stream Seribu Wajah dijawab 401, tetapi halaman publik https://seribuwajah.bandarlampungkota.go.id/list memutar semua kamera untuk pengunjung tanpa login. Atas saran dosen pembimbing, ingest membuka halaman itu dengan browser headless (Playwright) seperti pengunjung biasa, mencari kamera, membuka monitor live, lalu menyalin gambar dari elemen `<video>` (1920x1080). Kodenya ada di `pipeline/browser_capture.py`. Bagian lain (pengambilan sampel, reconnect, Redis, Celery, YOLO) tidak berubah.
+
+`stream_url` kamera ditulis dengan id kamera Seribu Wajah, misalnya `https://seribuwajah.bandarlampungkota.go.id/list?cctv=313`. Id diambil dari daftar kamera yang dimuat halaman tersebut.
+
+| Kamera | Nama di Seribu Wajah | `stream_url` |
+|---|---|---|
+| CAM-01 | DEPAN SD 2 RAJABASA (PTZ) | `.../list?cctv=313` |
+| CAM-02 | UNDERPASS UNILA (PTZ) | `.../list?cctv=310` |
+| CAM-03 | TUGU ADIPURA 1 (PTZ) | `.../list?cctv=31` |
+
+Instalasi di mesin ingest: `pip install -r requirements.txt`, lalu `playwright install chromium`. Alternatifnya, isi `BROWSER_CHANNEL=chrome` supaya ingest memakai Google Chrome yang sudah terpasang.
+
+Hasil ukur di laptop i5-12450HX (CPU, tanpa GPU), 3 kamera sekaligus bersama satu worker Celery, `FRAME_INTERVAL_SECONDS=0.2`:
+
+| | Hasil |
+|---|---|
+| Waktu membuka monitor | 6 sampai 8 detik per kamera |
+| Gambar masuk antrean, 1 kamera saja | 5,0 per detik |
+| Gambar masuk antrean, 3 kamera | 2,7 sampai 4,1 per detik per kamera |
+| Hasil deteksi tersimpan | sekitar 1,5 per detik per kamera (worker CPU, sekitar 0,35 detik per tugas) |
+| Putus sambung | 2 kali dalam sekitar 6 menit, masing-masing pulih sendiri dalam sekitar 13 detik |
+
+Catatan:
+
+1. Tiga browser dan YOLO berbagi CPU yang sama, sehingga target 5 gambar per detik per kamera belum tercapai saat 3 kamera berjalan bersamaan. Worker dengan GPU atau mesin terpisah untuk ingest akan membantu.
+2. Ketiga kamera adalah PTZ, sehingga arah pandangnya bisa diubah operator.
+3. Cara ini hanya memakai halaman publik. Izin resmi dari Diskominfo tetap perlu diurus sebelum sistem dipakai terus-menerus.
+
+## 6. Deteksi motor pada CCTV Seribu Wajah (2026-11-02)
+
+Dengan pengaturan lama (YOLO26n, `YOLO_IMGSZ=640`, `YOLO_CONFIDENCE=0.70`) hampir tidak ada motor yang terdeteksi di ketiga kamera. Pengujian memakai 60 gambar dari kamera 1-3 (20 per kamera, jarak 6 detik, siang hari). Pada 6 gambar, setiap kandidat motor dari semua pengaturan diperiksa manual, sehingga didapat 36 motor acuan. Motor yang parkir di area parkir Tugu Adipura tidak dihitung.
+
+| Model | imgsz | conf | Motor tertangkap | Deteksi motor yang benar | ms/gambar CPU | ms/gambar GPU RTX 3050 |
+|---|---|---|---|---|---|---|
+| YOLO26n | 640 | 0,70 | 0% | - | 41 | 13 |
+| YOLO26n | 640 | 0,35 | 19% | 100% | 41 | 13 |
+| YOLO26n | 1280 | 0,25 | 42% | 94% | 128 | 17 |
+| YOLO26s | 960 | 0,25 | 58% | 95% | 187 | 17 |
+| YOLO26m | 960 | 0,70 | 25% | 100% | 480 | 35 |
+| **YOLO26m** | **960** | **0,25** | **69%** | **93%** | 480 | **35** |
+| YOLO26m | 1280 | 0,25 | 75% | 96% | 890 | 57 |
+
+Hasil deteksi GPU sama persis dengan CPU; yang berbeda hanya waktunya. Motor acuan berasal dari kandidat model-model ini, jadi motor yang terlewat oleh semua model tidak terhitung dan persentase "tertangkap" cenderung terlalu tinggi. Angka ini perkiraan awal, bukan pengganti uji AI-01.
+
+Keputusan:
+
+1. **Model YOLO26m, `YOLO_IMGSZ=960`, `YOLO_CONFIDENCE=0.25`, `YOLO_DEVICE=0`.** Motor kecil di gambar 1920x1080 hilang bila gambar diperkecil ke 640, dan model nano tidak cukup kuat. Menurunkan conf saja tidak cukup (YOLO26n tetap 19%). Ini menyimpang dari proposal (Tabel 20 hanya varian n, conf 0,70), sehingga perlu persetujuan dosen.
+2. **Worker harus memakai GPU.** Batas waktu 3 kamera x 5 gambar per detik adalah sekitar 66 ms per gambar. YOLO26m 960 butuh 35 ms di RTX 3050, sedangkan di CPU sekitar 480 ms. Cara memasang torch versi CUDA ada di `requirements-ml.txt`. Ukuran 1280 (57 ms) sedikit lebih akurat tetapi terlalu dekat dengan batas.
+
+Hasil uji menyeluruh 3 kamera selama 2 menit (sekitar pukul 17.00, ingest Playwright + worker GPU di satu laptop):
+
+| | Hasil |
+|---|---|
+| Hasil deteksi tersimpan | 2,4-2,5 per detik per kamera (sebelumnya 1,5 dengan CPU) |
+| Waktu rata-rata satu tugas worker | 0,12 detik |
+| Rata-rata motor per gambar | kamera 1: 20,7; kamera 2: 4,3; kamera 3: 4,1 |
+
+Kamera 1 tinggi karena jam pulang sekolah: banyak motor penjemput menunggu atau parkir di tepi jalan depan SD 2 Rajabasa, dan semuanya ikut terhitung karena definisi hitungan adalah "kendaraan yang terlihat di gambar". Bila yang diinginkan hanya kendaraan di lajur jalan, perlu area hitung (ROI) per kamera.
+
+Sisa motor yang terlewat sebagian besar motor bergerombol (terbaca satu kotak), motor kecil di kejauhan, dan motor yang tertutup mobil. Perbaikan berikutnya adalah fine tuning dengan gambar Seribu Wajah yang dikumpulkan lewat ingest Playwright, lalu diberi label.
+
+## 7. Satu gambar per menit per kamera (2026-11-02)
+
+Atas saran dosen pembimbing, ingest mengambil satu gambar per kamera setiap 60 detik (`FRAME_INTERVAL_SECONDS=60`). Gambar langsung dideteksi worker dan hasilnya disimpan ke PostgreSQL, lalu sistem menunggu menit berikutnya. Sebelumnya nilainya 0,2 (5 gambar per detik, sesuai proposal).
+
+Pada percobaan pertama, monitor Seribu Wajah dibiarkan terbuka, sehingga tiga Chrome terus memutar video 1080p di antara pengambilan gambar. Karena itu `BrowserCapture` sekarang punya mode satu gambar: bila `FRAME_INTERVAL_SECONDS` 30 detik atau lebih, monitor dibuka hanya untuk mengambil satu gambar lalu ditutup lagi. Membuka monitor butuh 6-15 detik, sehingga jarak antar-gambar 49-76 detik dengan rata-rata 60 detik. Worker juga menjalankan satu deteksi kosong saat mulai (`celery_worker.py`), karena deteksi pertama di GPU lambat (sekitar 30 detik) dan membuat gambar pertama basi.
+
+Hasil uji 3 kamera selama sekitar 4 menit (YOLO26m, GPU). Beban CPU laptop tanpa CitySight saat itu sudah sekitar 44% karena aplikasi lain, sehingga angka CPU hanya perbandingan kasar:
+
+| | 5 gambar per detik | 1 gambar per menit, monitor terbuka | 1 gambar per menit, mode satu gambar |
+|---|---|---|---|
+| Baris tersimpan per kamera | sekitar 2,4 per detik | 1 per menit | 1 per menit (jarak 49-76 detik) |
+| Baris per hari untuk 3 kamera | sekitar 620 ribu | 4.320 | 4.320 |
+| Beban CPU laptop | 51-79% | rata-rata 45% | rata-rata 27% (2-54%) |
+| Data pertama setelah dinyalakan | - | 1-2 menit | 10-18 detik |
+
+Catatan:
+
+1. Nyalakan worker sebelum ingest. Worker butuh sekitar 15 detik untuk siap; gambar yang menunggu lebih dari `FRAME_MAX_AGE_SECONDS` (5 detik) dibuang sebagai gambar basi.
+2. Waktu yang disimpan adalah saat gambar diambil, bukan awal menit.
+3. Hitungan tetap berarti "kendaraan yang terlihat di satu gambar". Satu gambar per menit adalah sampel, bukan jumlah kendaraan yang lewat dalam satu menit.
+4. Jumlah baris per hari yang jauh lebih kecil memudahkan pemakaian basis data cloud (lihat rancangan arsitektur cloud).
+
+
+## 8. Indikasi anomali (2026-11-05)
+
+Dengan satu gambar per menit, kendaraan tidak bisa dilacak dan kejadian seperti tabrakan (beberapa detik) hampir pasti terlewat. Model YOLO juga hanya mengenal benda, bukan kejadian. Karena itu backend tidak mendeteksi "kecelakaan", tetapi **indikasi anomali** dari akibatnya. Operator yang memastikan lewat CCTV.
+
+| Jenis (`type`) | Aturan | Kemungkinan artinya |
+|---|---|---|
+| `high_density` | Semua gambar dalam 4 menit terakhir (minimal 3 gambar) berisi kendaraan sebanyak minimal `max(15, 2 x biasanya)`. Indikasi selesai bila semua gambar dalam 4 menit terakhir di bawah ambang yang memicunya. | Macet, kecelakaan, acara, jalan ditutup |
+| `camera_offline` | Kamera aktif tidak punya gambar yang terdeteksi selama 5 menit. Penyebab dibaca dari status stream di Redis (ingest mati, sumber CCTV gagal dibuka, atau worker gagal). Selesai saat gambar masuk lagi. | Kamera atau server Seribu Wajah mati, layanan CitySight mati |
+
+"Biasanya" adalah median `hourly_stats.avg_vehicle` kamera itu selama 14 hari terakhir pada jam yang sama (WIB). Bila jam yang sama belum punya minimal 3 jam data, dipakai median semua jam. Bila keduanya kurang dari 3 jam data, `high_density` tidak dicek. Jam yang sedang berjalan tidak ikut dihitung, supaya kemacetan yang sedang terjadi tidak menaikkan ambangnya sendiri. Semua angka bisa diubah lewat `ANOMALY_*` di `.env`.
+
+Pengecekan:
+
+1. `high_density` dicek worker setelah setiap gambar tersimpan. Gagalnya pengecekan tidak membatalkan hasil deteksi.
+2. `camera_offline` dicek Celery Beat setiap menit (`citysight.check_anomalies`, antrean `stats`). Selama 5 menit pertama setelah worker menyala, pengecekan hanya menutup indikasi, karena kamera belum sempat mengirim gambar. Kamera yang dinonaktifkan atau dihapus menutup indikasinya.
+3. Hanya ada satu indikasi aktif per kamera per jenis (indeks unik `uq_anomalies_active`).
+
+Peringatan dikirim ke `GET /api/anomalies`, ke stream SSE (`event: anomaly`), dan ke Telegram bila `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` diisi. Untuk `high_density`, Telegram juga menerima foto gambar yang memicunya.
+
+Batasan:
+
+1. `hourly_stats` hanya terisi bila Celery Beat berjalan, atau diisi manual dengan `flask --app wsgi stats aggregate --from ... --to ...`. Tanpa itu, `high_density` tidak punya pembanding.
+2. Hitungan "kendaraan terlihat" masih termasuk motor parkir dan penjemput (lihat bagian 6), dan kamera PTZ yang berputar atau zoom mengubah jumlah kendaraan yang terlihat. Keduanya bisa memicu `high_density` palsu.
+3. Ambang 2x dan minimal 15 kendaraan adalah tebakan awal dari data 2 November, belum diuji pada kejadian nyata.
+
+## 9. Stream tetap berjalan, penyimpanan tetap satu baris per menit (2026-11-05)
+
+Bagian 7 ternyata salah tafsir: yang dimaksud satu per menit adalah **penyimpanan** ke PostgreSQL, bukan pengambilan gambar. Dengan mode satu gambar, monitor Seribu Wajah ditutup di antara gambar, sehingga tidak ada tampilan langsung dan kejadian di antara dua gambar tidak terlihat.
+
+Sekarang:
+
+| | Bagian 7 | Sekarang |
+|---|---|---|
+| `FRAME_INTERVAL_SECONDS` | 60 (mode satu gambar) | **0,2** (monitor terbuka terus, target 5 gambar per detik) |
+| Deteksi YOLO | 1 per menit | **Setiap gambar yang diambil** |
+| SSE `event: detection` | 1 per menit | Setiap gambar, dengan `"stored": true/false` |
+| Baris `detections` | 1 per kamera per menit | **Tetap 1 per kamera per menit** (`DETECTION_SAVE_INTERVAL_SECONDS=60`) |
+
+Yang disimpan adalah gambar pertama yang terdeteksi pada setiap menit jam dinding per kamera (kunci Redis `camera:saved:<id>:<menit>`, atomik bila worker lebih dari satu). Arti hitungan tidak berubah: kendaraan yang terlihat di satu gambar. Statistik per jam dan indikasi anomali (bagian 8) tetap memakai baris yang tersimpan. Bila penyimpanan gagal karena basis data, kunci dilepas supaya gambar berikutnya di menit yang sama dicoba lagi.
+
+Akibatnya beban kembali seperti 5 gambar per detik: worker perlu GPU untuk YOLO26m 960 (bagian 6). Di CPU (sekitar 480 ms per gambar) hanya sekitar 2 gambar per detik untuk satu kamera, sehingga rancangan VM cloud tanpa GPU perlu ditinjau ulang. Mode satu gambar tetap tersedia dengan `FRAME_INTERVAL_SECONDS` 30 atau lebih.
+
+Hasil ukur 3 kamera sekaligus (2026-11-05 sekitar 15.45, YOLO26m 960 di GPU RTX 3050, 40 detik):
+
+| Kamera | Diambil dari stream | Dideteksi, worker `--pool=solo` | Dideteksi, worker `--pool=threads --concurrency 3` |
+|---|---|---|---|
+| 1 | 4,3-4,6 fps | 2,7 fps | 3,9 fps |
+| 2 | 3,9-4,1 fps | 2,6 fps | 4,0 fps |
+| 3 | 4,9-5,0 fps | 2,7 fps | 4,3 fps |
+
+Dengan satu thread, worker mengerjakan frame ketiga kamera bergantian (sekitar 8 frame per detik total), sehingga menjadi batas. Dengan 3 thread (satu model YOLO per thread, VRAM sekitar 1,4 GB), deteksi hampir menyamai kecepatan pemutar web Seribu Wajah, yang kini menjadi batasnya. Setiap kamera tetap menyimpan satu baris per menit. Beban CPU laptop 86-91%, sebagian besar karena tiga Chrome memutar video 1080p dan aplikasi lain. Jalankan worker dengan:
+
+    celery -A celery_worker.celery worker -Q detection,stats --pool=threads --concurrency 3 -l info
+
+Tampilan langsung: setelah setiap deteksi, worker menimpa hash Redis `camera:live:<id>` (berlaku 30 detik) berisi JPEG gambar itu dan kotak yang ia hitung (`category`, `conf`, `box` [x1, y1, x2, y2] relatif 0..1, lihat `pipeline/live_frame.py`). Penampil cukup menggambar kotak itu tanpa menjalankan YOLO kedua, sehingga kotak di layar sama persis dengan yang dihitung. Dengan penampil terbuka, deteksi tetap 3,6-4,0 fps per kamera untuk 3 kamera (sebelumnya turun ke sekitar 2,7 fps karena penampil menjalankan YOLO sendiri). Data yang sama bisa dipakai untuk tampilan live di dashboard.
+
+## 10. Indikasi kendaraan berhenti tidak wajar (2026-11-18, percobaan)
+
+Jenis anomali ketiga, `stopped_vehicle` (migrasi `0003`): kendaraan yang diam di tempat selama `ANOMALY_STOPPED_SECONDS` (bawaan 120 detik) **di dalam zona jalan kamera itu**, sementara kendaraan lain di zona tetap bergerak. Ini indikasi mogok, kecelakaan, atau parkir sembarangan di lajur. Seperti jenis lain, operator yang memastikan.
+
+Cara kerja (`pipeline/stopped_vehicle.py`, dihitung worker pada setiap frame live, sekitar 4 fps):
+
+1. Hanya kotak yang titik bawah tengahnya (tempat roda) ada di zona yang diperhatikan. Zona per kamera digambar dengan `python scripts/atur_zona.py --kamera <id>` dan disimpan di `ANOMALY_ZONES_FILE` (bawaan `backend/zones.json`, tidak masuk git karena id kamera berbeda per basis data). Kamera tanpa zona tidak dicek.
+2. Tidak memakai pelacak. Kendaraan yang diam kotaknya tetap di tempat, jadi setiap kotak dicocokkan dengan kotak saat kendaraan itu pertama diam (IoU minimal 0,5). Kendaraan yang tertutup kendaraan lain sampai 20 detik tetap dianggap sama.
+3. Kendaraan dihitung diam hanya bila terlihat di minimal 70% frame sejak pertama diam. Titik yang terus dilewati kendaraan berbeda hanya sesekali terisi, sehingga tidak terbaca sebagai satu kendaraan yang diam.
+4. Peringatan hanya muncul bila ada kendaraan yang bergerak di zona dalam 30 detik terakhir. Antrean lampu merah atau macet total (semua diam) tidak memicu peringatan.
+5. Peringatan selesai 30 detik setelah kendaraan itu tidak lagi terbaca diam. Bila worker dinyalakan ulang, peringatan yang masih terbuka ditutup karena keadaan sebelumnya hilang; bila kendaraan masih diam, peringatan muncul lagi setelah batas waktu. Kamera mati atau dinonaktifkan juga menutupnya.
+6. Telegram menerima foto dengan kotak merah di kendaraan yang diam.
+
+Batasan percobaan ini:
+
+1. Kamera Seribu Wajah adalah PTZ. Bila kamera berputar atau zoom, zona tidak lagi pas dengan jalan dan kendaraan parkir bisa masuk zona. Belum ada pendeteksi perubahan sudut kamera.
+2. Keadaan disimpan di memori proses worker. Dengan lebih dari satu proses worker, satu kamera bisa ditangani proses yang berbeda dan hitungannya terpecah.
+3. Belum diuji pada kejadian nyata di Bandar Lampung. Pengujian awal memakai video CCTV statis berisi kendaraan mogok atau kecelakaan.
+
+## 11. Indikasi orang di badan jalan (2026-11-24, percobaan)
+
+Uji video kecelakaan motor (bagian 10) menunjukkan motor yang jatuh biasanya diangkat dalam hitungan detik, sedangkan orang-orang berlari ke lajur dan tinggal di sana. Karena itu ditambahkan jenis anomali keempat, `people_on_road` (ikut migrasi `0003`): minimal `ANOMALY_PEOPLE_MIN` orang (bawaan 3) yang **tidak sedang menaiki kendaraan** berada di zona jalan selama `ANOMALY_PEOPLE_SECONDS` (bawaan 10 detik). Ini indikasi kecelakaan, kerumunan, tawuran, atau penutupan jalan. Zona yang dipakai sama dengan `stopped_vehicle`.
+
+Perubahan detektor: YOLO kini juga mendeteksi kelas `person` (`YOLO_PERSON_CLASS=person`; kosongkan untuk mematikan). Orang tidak pernah masuk hitungan kendaraan. NMS lintas kelas tidak lagi dijalankan di `predict()`, karena kotak pengendara akan menghapus kotak motornya. `predict()` menjalankan NMS per kelas, lalu NMS lintas kelas dijalankan sendiri khusus antar kendaraan. Pada 49 gambar (14 gambar malam Seribu Wajah dan 35 frame video uji), hitungan mobil, motor, bus, dan truk **sama persis** dengan sebelum perubahan (126/161/29/29).
+
+Cara kerja (`pipeline/people_on_road.py`, setiap frame live):
+
+1. Orang dihitung bila titik bawah tengah kotaknya (kaki) ada di zona.
+2. Orang yang minimal 50% kotaknya berada di dalam kotak kendaraan dianggap pengendara atau penumpang dan tidak dihitung.
+3. Dalam jendela `ANOMALY_PEOPLE_SECONDS`, minimal 70% frame harus berisi cukup orang. Penyeberang jalan yang lewat beberapa detik tidak memicu.
+4. Peringatan selesai 30 detik setelah syarat tidak terpenuhi lagi. Foto Telegram diberi kotak merah pada orang-orang itu.
+
+Hasil uji video *Kecelakaan Rombongan RX King di Pacitan* (video berita yang dipotong dan diputar ulang setiap 8-20 detik):
+
+| Syarat | Hasil |
+|---|---|
+| 3 orang, 10 detik (bawaan) | Tidak muncul. Jumlah orang di lajur 0-4 dan terputus oleh potongan video |
+| 3 orang, 5 detik | Muncul di detik 32 dan 49 (5 orang) |
+| 2 orang, 8 detik | Muncul di detik 30, 35, 46, dan 62 (4-5 orang) |
+
+Pada kejadian nyata, orang biasanya tinggal di lajur beberapa menit untuk menolong, jadi syarat bawaan diperkirakan cukup. Ini belum dibuktikan dengan rekaman utuh.
+
+Batasan:
+
+1. Pengendara yang motornya tidak terdeteksi (tertutup kendaraan lain) terhitung sebagai orang di lajur.
+2. Juru parkir, polisi lalu lintas, atau pedagang yang memang biasa berdiri di lajur bisa memicu peringatan. Keluarkan tempat mereka dari zona.
+3. Batasan zona dan kamera PTZ sama dengan bagian 10.
+
+Uji kedua: video *"Terekam CCTV! kompilasi kecelakaan motor dijalan terbaru 2025"* (7 potongan dari CCTV yang berbeda, 22-40 detik per potongan), pengaturan bawaan (3 orang, 10 detik). Potongan #2 adalah CCTV lebar dengan zona yang digambar hanya di aspal. Potongan lain berupa video vertikal sempit, jadi zonanya seluruh gambar dan penyeberang di trotoar ikut terhitung; hasilnya hanya perkiraan.
+
+| Potongan | Durasi | Orang di lajur (maks) | Peringatan orang di badan jalan |
+|---|---|---|---|
+| #2 dua motor, satu jatuh (zona cermat) | 40 dtk | 9 | Muncul 15 dtk setelah potongan mulai (5 orang: 2 korban, 3 petugas) |
+| #3 penyeberang tertabrak | 30 dtk | 11 | Muncul setelah 23 dtk |
+| #4 motor kencang menabrak | 23 dtk | 9 | Muncul setelah 10 dtk |
+| #5 belok tanpa sein, diserempet | 31 dtk | 6 | Tidak muncul |
+| #6 dua pengendara jatuh | 22 dtk | 7 | Muncul setelah 16 dtk |
+| #7 pengendara jatuh dua kali | 23 dtk | 13 | Muncul setelah 9 dtk |
+| #8 pengendara jatuh | 28 dtk | 11 | Muncul setelah 9 dtk |
+
+Pada video yang sama, kendaraan paling lama diam hanya 2-31 detik, jauh di bawah batas `stopped_vehicle` (120 detik). Ini menguatkan bahwa untuk kecelakaan motor, tanda yang dapat diandalkan adalah orang di lajur, bukan kendaraan diam.
+
+Yang belum diuji: seberapa sering peringatan muncul **tanpa** kecelakaan pada lalu lintas Seribu Wajah biasa (peringatan palsu). Zona kamera 1-3 sudah digambar di `backend/zones.json` dari gambar 18 November.
+
+## 12. Uji lalu lintas biasa di Seribu Wajah (2026-11-24, 15.28 sampai sore)
+
+Kedua indikasi live (`stopped_vehicle`, `people_on_road`) dijalankan pada 3 kamera Seribu Wajah tanpa kejadian khusus, untuk mencari peringatan palsu. Setiap peringatan dicatat beserta fotonya (`deteksi_kendaraan\catat_anomali.py`). Temuan dan perbaikannya:
+
+| Temuan | Penyebab | Perbaikan |
+|---|---|---|
+| "Orang di badan jalan" dari pengendara motor (kamera 1) | Badan pengendara menjulang di atas motor; kotak orang hanya 30-70% tertutup kotak motor, jadi aturan "minimal 50% tertutup" gagal | Orang dianggap pengendara bila titik bawah kotaknya (tempat duduk/kaki) ada di dalam kotak kendaraan. Pada 60 detik lalu lintas, rata-rata "pejalan kaki di lajur" turun ke 0,06-0,37 per frame (maksimal 2-3) |
+| Kendaraan kecil di ujung jauh jalan dianggap diam | Di kejauhan kendaraan berbeda tampak menumpuk di titik yang sama | Kotak yang tingginya di bawah `ANOMALY_MIN_BOX_HEIGHT` (6% tinggi gambar) diabaikan oleh kedua indikasi. Sisa "pejalan kaki" yang salah hitung umumnya setinggi 4-5% |
+| Motor parkir di tepi jalan, penjemput depan SD, skuter di samping gerobak | Batas zona menempel ke trotoar | Batas zona digeser menjauhi tepi jalan (kamera 1 dan 2) |
+| Truk yang mengantre di arus kiri kamera 1 dianggap diam, karena arus kanan lancar | Satu zona untuk dua arah, sehingga "kendaraan lain bergerak" terpenuhi oleh arah sebaliknya | Zona boleh berisi beberapa area (satu per arah). Syarat "kendaraan lain bergerak" dicek di area yang sama. Kamera 1 dibagi menjadi arus kiri dan arus kanan |
+
+Satu peringatan dinilai benar: mobil MPV berhenti sekitar 8 menit di tepi lajur kiri kamera 1 (16.11-16.19). Tepi lajur sengaja tetap di dalam zona, karena mobil mogok biasanya menepi ke sana.
+
+Tambahan (16.30): di bagian jauh tepi kiri kamera 1, bus dan pikap tiga kali berhenti di titik yang sama (tempat naik/turun penumpang). Batas jauh area arus kiri dinaikkan dari 24% ke 30% tinggi gambar. Ditemukan juga bahwa kotak yang terpotong tepi bawah gambar terbaca di luar zona, karena titik bawahnya tepat di garis batas; `in_zone` kini menggeser titik itu sedikit ke dalam.
+
+Tambahan (16.50): saat jam pulang sekolah, arus kanan kamera 1 dipenuhi belasan motor penjemput yang diam berjajar, sementara motor lain menyelip pelan, sehingga motor yang diam dilaporkan. Mogok atau kecelakaan biasanya hanya menyisakan satu atau dua kendaraan diam, sedangkan macet dan penjemputan membuat banyak kendaraan diam bersamaan. Aturan baru: bila dalam satu area ada minimal `QUEUE_MIN_VEHICLES` (3) kendaraan yang sudah diam 30 detik, area itu dianggap antrean, macet, atau penjemputan, dan tidak dilaporkan. Konsekuensinya, mogok yang terjadi di tengah kemacetan juga tidak dilaporkan; kemacetan itu sendiri tertangkap oleh `high_density`.
+
+Temuan lain yang belum diperbaiki: di kamera 2, tiga pejalan kaki (kemungkinan mahasiswa) berjalan beriringan menyusuri tepi jalan lebih dari 10 detik dan memicu `people_on_road`. Usulan perbaikannya: hanya menghitung orang yang tinggal di sekitar satu titik, bukan yang terus berpindah.
+
+Tambahan (17.20), setelah peringatan palsu "orang di badan jalan" karena rombongan anak SD menyeberang (kamera 1), pejalan kaki berjalan beriringan (kamera 2), dan orang bersiap naik motor:
+
+1. `people_on_road` kini mengikuti setiap orang dari posisi kakinya. Yang dihitung hanya orang yang **bertahan** dalam radius 2 kali tinggi badannya dari posisi pertama, terlihat di minimal 60% frame. Orang yang berjalan terus tidak pernah dihitung.
+2. `ANOMALY_PEOPLE_SECONDS` bawaan dinaikkan dari 10 ke **30 detik**. Rombongan menyeberang dan orang yang bersiap naik motor biasanya selesai dalam 10-20 detik, sedangkan setelah kecelakaan orang bertahan beberapa menit. Akibatnya, potongan video kecelakaan pendek (22-40 detik) di bagian 11 kemungkinan besar tidak lagi memicu peringatan.
+3. Pemeriksaan bisa dimatikan per kamera: `{"<id>": {"areas": [...], "disabled": ["stopped_vehicle"]}}`. Kamera 1 berada dekat pom bensin (bus dan truk antre solar), tempat parkir motor di kedua tepi, dan penjemput SD 2 Rajabasa, sehingga `stopped_vehicle` dimatikan di sana. Kamera 1 tetap memakai `people_on_road`, `high_density`, dan `camera_offline`.
+
+Tambahan (19.20), pengamatan malam:
+
+1. Kamera 2, 18.15 dan 19.16: motor parkir untuk nongkrong di tepi pulau taman. Jalur selebar sekitar satu motor di sepanjang tepi pulau dikeluarkan dari zona. Ditemukan juga bug: area kendaraan dicatat sekali saat pertama terlihat, sehingga setelah zona diubah, skuter yang sudah di luar zona tetap dilaporkan 14 menit. Area kini diperbarui setiap frame.
+2. Kamera 3, 19.19: rombongan pesepeda menunggu di zebra cross terhitung sebagai "orang di badan jalan", karena sepeda tidak dideteksi. Detektor kini juga mendeteksi `bicycle` sebagai label bantu: tidak dihitung sebagai kendaraan dan tidak bisa memicu `stopped_vehicle`, tetapi orang di atas sepeda dianggap pengendara. Hitungan kendaraan pada 49 gambar pembanding tetap sama (126/161/29/29). Pojok zebra cross kanan bawah kamera 3 juga dikeluarkan dari zona.
+
+## 13. Konfirmasi operator, foto peringatan, jadwal per kamera, dan percobaan malam (2026-11-24 malam)
+
+**Konfirmasi operator** (migrasi `0004`): setiap anomali bisa ditandai benar atau salah lewat `POST /api/anomalies/<id>/review`, beserta catatan, peninjau, dan waktu. `GET /api/anomalies/review-summary` menghitung ketepatan (benar / ditinjau) per kamera dan per jenis. Inilah kunci jawaban untuk menilai aturan sekarang dan pemeriksa otomatis (misalnya model AI) nanti. Sebelum tombol di dashboard ada, peninjauan dilakukan dengan `python scripts/tinjau_anomali.py`. Detail API untuk frontend: `docs/API_ANOMALI.md`.
+
+**Foto peringatan**: foto yang diberi kotak merah kini disimpan backend di `ANOMALY_PHOTO_DIR` (bawaan `backend/data/anomaly_photos`, tidak masuk git) dan disajikan di `GET /api/anomalies/<id>/photo`, supaya operator di dashboard bisa menilai.
+
+**Jadwal per kamera**: pemeriksaan bisa dimatikan pada jam tertentu (WIB), misalnya `"disabled_hours": {"stopped_vehicle": ["18:00-06:00"]}`. Kamera 2 (Underpass Unila) memakainya karena malam sampai subuh banyak orang nongkrong dan parkir di sana. `people_on_road` tetap aktif di malam hari, karena malam termasuk jam rawan kecelakaan.
+
+**Percobaan deteksi malam** (15 gambar live dari 3 kamera, sekitar 19.30, YOLO26m):
+
+| Cara | Kendaraan terdeteksi | Motor | ms/gambar* |
+|---|---|---|---|
+| Biasa (conf 0,25, 960) | 111 | 26 | ~150 |
+| CLAHE (kontras lokal) | 116 (+5%) | 29 | 135 |
+| Gamma 0,7 (diterangkan) | 94 (-15%) | 19 | 149 |
+| conf 0,15 | 144 (+30%) | 39 (+50%) | 159 |
+| imgsz 1280 | 118 (+6%) | 39 (+50%) | 224 |
+
+\* GPU dipakai bersama worker yang sedang berjalan.
+
+Tanpa label manual, belum diketahui berapa tambahan deteksi yang benar. Dari pengecekan visual, conf 0,15 menangkap motor yang buram karena bergerak, tetapi juga menambah kotak kecil di kejauhan. imgsz 1280 menambah motor kecil, tetapi lebih lambat dan sempat kehilangan motor buram di dekat kamera. Gamma memperburuk hasil. Belum ada pengaturan yang diubah; keputusannya menunggu pengukuran dengan gambar malam berlabel (bersamaan dengan fine-tuning).
+
+## 14. Server tanpa GPU: tampilan 5 fps, YOLO lebih jarang (2026-12-01, percobaan)
+
+VPS dengan GPU sekitar Rp6-9 juta per bulan, jadi disiapkan jalan untuk server yang hanya punya CPU sambil tetap menampilkan 5 fps di 3 kamera.
+
+**Gambar kamera 1280 piksel**: Chrome kini menyalin frame Seribu Wajah paling lebar 1280 piksel (`CAPTURE_MAX_WIDTH` di `browser_capture.py`), bukan 1920. YOLO memakai 960, jadi akurasi tidak turun, sedangkan setiap langkah sesudahnya (JPEG di Chrome, base64, decode, Redis, worker) sekitar 2,25 kali lebih ringan. Dengan 3 kamera, CPU laptop turun dari 90-97% ke sekitar 70% dan hasil worker naik dari 2,1-2,5 ke 3,4-4,4 gambar per detik per kamera. Pemicu awalnya: kamera 1 dan 3 sempat beku saat RAM hampir habis; flag Chrome dari commit 90c8513 diuji dan bukan penyebabnya.
+
+**`DETECTION_INTERVAL_SECONDS`** (bawaan 0 = YOLO di setiap frame, seperti sebelumnya). Bila > 0, misalnya 0,5:
+- ingest tetap mengambil frame tiap `FRAME_INTERVAL_SECONDS` dan menyimpan setiap frame sebagai pratinjau (`camera:preview:<id>`), tetapi mengirim tugas YOLO paling sering tiap interval itu per kamera;
+- `live_frame.read` mengembalikan pratinjau terbaru dengan kotak dan hitungan dari deteksi terakhir (`meta.boxes_at`); kotak yang lebih tua dari 3 detik tidak digambar;
+- penyimpanan per menit dan indikasi anomali tidak berubah (aturannya berbasis detik, bukan jumlah frame).
+
+**Uji CPU** (laptop i5-12450HX, GPU disembunyikan, 60 gambar malam 3 kamera, dibandingkan dengan YOLO26m GPU sebagai acuan, bukan label manual):
+
+| Model (imgsz 960) | YOLO saja, 8 thread | Cocok dengan acuan | Motor | Sistem lengkap 3 kamera (Chrome ikut jalan) |
+|---|---|---|---|---|
+| YOLO26n | 15,1 gambar/s | 56% | 47% | YOLO 2,0 fps/kamera, kotak tertinggal ~0,6 s |
+| YOLO26s | 6,5 gambar/s | 74% | 80% | YOLO 1,0 fps/kamera, kotak tertinggal ~1,4 s |
+| YOLO26m | 2,2 gambar/s | acuan | acuan | tidak diuji (terlalu lambat) |
+
+Tampilan tetap 5,0 fps di ketiga kamera pada kedua uji. OpenVINO (dipaksa `intel:cpu`) justru lebih lambat daripada PyTorch di laptop Windows ini. Belum diuji: gambar siang, dan vCPU VPS yang biasanya lebih lambat daripada core laptop. Langkah berikutnya: fine-tuning model kecil dengan gambar Seribu Wajah.
+
+## 15. Penangkapan kamera via HLS/FFmpeg, alternatif ringan Playwright (2026-12-02)
+
+Kamera Seribu Wajah sekarang bisa ditangkap dengan dua cara, dipilih global lewat
+`SERIBU_CAPTURE_MODE`:
+
+- **`browser` (bawaan):** Playwright + Chrome headless, satu Chrome per kamera. Berat
+  (lihat bagian 14). Tetap dipertahankan sebagai fallback.
+- **`hls`:** membaca langsung stream HLS kamera dengan **ffmpeg sistem** sebagai
+  subprocess, tanpa Chrome. Jauh lebih ringan (RAM & CPU).
+
+**OpenCV tidak dihapus.** Proyek tetap memakai `opencv-python-headless` untuk encode/
+decode JPEG, baca file/RTSP (`cv2.VideoCapture`), dan menggambar zona/box. Mode HLS
+hanya **menambah** kebutuhan ffmpeg sistem, bukan mengganti OpenCV.
+
+**Kenapa subprocess ffmpeg, bukan `cv2.VideoCapture`:** ffmpeg yang dibundel paket
+`opencv-python` di Windows dibangun tanpa HTTPS/TLS, jadi tak bisa membuka stream
+`https://...index.m3u8` sama sekali (diverifikasi 2026-12-02: cv2 gagal instan, sedangkan
+`requests` dan ffmpeg sistem sama-sama dapat 200). Karena itu mode HLS memanggil ffmpeg
+sistem (di PATH, atau env `FFMPEG_BINARY`), membaca frame BGR mentah dari stdout-nya.
+
+**Autentikasi stream:** host stream membalas 401 untuk permintaan anonim; situs publik
+membukanya dengan cookie `stream_token` berumur ~3 jam yang diberikan API daftar kamera
+untuk `x-api-key` (`SERIBU_API_KEY`). Cookie itu dikirim ke ffmpeg sebagai header. `.m3u8`
+diambil dari origin utama (`seribuwajah...`), bukan subdomain `stream-new...` yang membalas
+525.
+
+**Prasyarat:**
+- ffmpeg sistem dengan TLS. Windows: `winget install Gyan.FFmpeg`. Linux/VPS: `apt install ffmpeg`.
+- `SERIBU_CAPTURE_MODE=hls` + `SERIBU_API_KEY` terisi. Tanpa ffmpeg, mode hls gagal-connect
+  dan jatuh ke loop reconnect StreamReader.
+
+**Tetap jalan tanpa perubahan:** zona jalan (koordinat relatif 0..1), semua aturan anomali
+(berbasis detik), penyimpanan per menit, foto peringatan, review operator, SSE, dan Telegram.
+Yang berganti hanya sumber frame; pipeline sesudahnya identik. Ukuran frame diseragamkan ke
+lebar maks 1280 (`CAPTURE_MAX_WIDTH`), sama seperti mode browser.
+
+**Kesiapan 24/7:** ffmpeg dijalankan dengan `-re` (mengikuti irama real-time seperti
+pemutar), plus `-reconnect`. Sesi didaur ulang tiap `SERIBU_SESSION_MAX_SECONDS` (bawaan
+9000 dtk = 2,5 jam, di bawah umur token ~3 jam) agar selalu memakai token segar; saat daur
+ulang, `grab()` melaporkan putus dan StreamReader membuka ulang dengan token baru. Untuk
+soak test cepat tanpa menunggu berjam-jam: set `SERIBU_SESSION_MAX_SECONDS=60` sebelum
+menjalankan proses, lalu amati siklus re-autentikasi di log.

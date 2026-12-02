@@ -1,11 +1,12 @@
 import "leaflet/dist/leaflet.css";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { Link } from "react-router-dom";
 import { cameraPin, OSM_ATTRIBUTION, OSM_TILES } from "@/components/map/cameraPin";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { CAMERA_BOUNDS, CAMERAS, VEHICLE_LABELS, type CameraSample, type VehicleCounts } from "../data/cameras";
+import { frameUrl, usePublicCameras, type PublicCamera } from "../hooks/usePublicCameras";
 import { useSampleCounts } from "../hooks/useSampleCounts";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -27,7 +28,10 @@ function FlyTo({ camera }: { camera: CameraSample }) {
 export function CameraMap() {
   const [activeId, setActiveId] = useState(CAMERAS[0].id);
   const camera = CAMERAS.find((c) => c.id === activeId) ?? CAMERAS[0];
-  const counts = useSampleCounts(camera.typical);
+  const live = usePublicCameras();
+  const real = live.get(camera.name);
+  const sample = useSampleCounts(camera.typical);
+  const counts = real?.counts ?? sample;
   const total = counts.car + counts.motorcycle + counts.bus + counts.truck;
   const icons = useMemo(() => ({ on: cameraPin(true), off: cameraPin(false) }), []);
 
@@ -73,7 +77,11 @@ export function CameraMap() {
                 zIndexOffset={c.id === activeId ? 1000 : 0}
                 title={`${c.code} ${c.name}`}
                 eventHandlers={{ click: () => setActiveId(c.id) }}
-              />
+              >
+                <Popup minWidth={260} maxWidth={320} autoPanPadding={[16, 16]}>
+                  <CameraPopup sample={c} camera={live.get(c.name)} />
+                </Popup>
+              </Marker>
             ))}
             <FlyTo camera={camera} />
           </MapContainer>
@@ -113,11 +121,12 @@ export function CameraMap() {
               <p className="mt-4 text-muted">
                 {camera.code} · {camera.area}
               </p>
+              <LiveFrame camera={real} />
               <p className="mt-6 max-w-[40ch]">{camera.description}</p>
             </motion.div>
           </AnimatePresence>
 
-          <Readout counts={counts} total={total} />
+          <Readout counts={counts} total={total} timestamp={real?.counts ? real.timestamp : null} />
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -140,7 +149,65 @@ export function CameraMap() {
   );
 }
 
-function Readout({ counts, total }: { counts: VehicleCounts; total: number }) {
+function formatTime(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/** Big, clear view of the selected camera's live feed, in the side panel.
+ * Uses the MJPEG stream (multipart/x-mixed-replace): one connection, the server
+ * pushes each new frame and the browser swaps them with no flicker — unlike
+ * polling frame.jpg, which re-downloads and blanks between frames. Only the
+ * selected camera opens a stream; the small map cards keep the light 2 s poll. */
+function LiveFrame({ camera }: { camera?: PublicCamera }) {
+  const [broken, setBroken] = useState(false);
+  const src = camera?.hasFrame ? `/api/public/cameras/${camera.id}/stream.mjpg` : null;
+  useEffect(() => setBroken(false), [src]);
+  if (!src || broken) {
+    return (
+      <div className="camera-popup-empty mt-6 flex aspect-video w-full items-center justify-center bg-surface-2 text-muted">
+        {camera ? "Menunggu gambar berikutnya dari kamera…" : "Kamera belum terhubung ke sistem."}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`Gambar terbaru ${camera?.name ?? ""}`}
+      onError={() => setBroken(true)}
+      className="mt-6 aspect-video w-full bg-surface-2 object-cover"
+    />
+  );
+}
+
+/** The camera's newest counted frame, shown when its pin is clicked. */
+function CameraPopup({ sample, camera }: { sample: CameraSample; camera?: PublicCamera }) {
+  const [broken, setBroken] = useState(false);
+  const src = camera?.hasFrame ? frameUrl(camera) : null;
+  useEffect(() => setBroken(false), [src]);
+  const counts = camera?.counts;
+  return (
+    <div className="camera-popup">
+      <p className="m-0 font-medium">{sample.code} · {sample.name}</p>
+      {src && !broken ? (
+        <img src={src} alt={`Gambar terbaru ${sample.name}`} onError={() => setBroken(true)} />
+      ) : (
+        <div className="camera-popup-empty">
+          {camera ? "Menunggu gambar berikutnya dari kamera…" : "Kamera belum terhubung ke sistem."}
+        </div>
+      )}
+      {counts ? (
+        <p className="m-0">
+          {counts.car + counts.motorcycle + counts.bus + counts.truck} kendaraan · {counts.car} mobil, {counts.motorcycle} motor, {counts.bus} bus, {counts.truck} truk
+          <br />
+          <span className="text-muted">Pukul {formatTime(camera?.timestamp ?? null)}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Readout({ counts, total, timestamp }: { counts: VehicleCounts; total: number; timestamp: string | null }) {
   const keys = Object.keys(VEHICLE_LABELS) as (keyof VehicleCounts)[];
   return (
     <div data-ui className="mt-10">
@@ -160,7 +227,11 @@ function Readout({ counts, total }: { counts: VehicleCounts; total: number }) {
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-small text-muted">Angka contoh. Data langsung tampil setelah masuk ke dasbor.</p>
+      <p className="mt-4 text-small text-muted">
+        {timestamp
+          ? `Hasil deteksi pukul ${formatTime(timestamp)}. Klik titik kamera di peta untuk melihat gambarnya.`
+          : "Angka contoh. Data langsung tampil setelah masuk ke dasbor."}
+      </p>
     </div>
   );
 }
