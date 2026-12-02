@@ -37,9 +37,9 @@ export function SiteFooter() {
         <p className="m-0 text-[18vw] leading-[0.8] font-medium tracking-[-0.06em] lg:text-[1em]">CitySight</p>
       </div>
 
-      <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-10 text-body lg:grid-cols-12">
+      <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-10 text-body lg:grid-cols-4 lg:gap-x-8">
         {COLUMNS.map((column) => (
-          <nav key={column.title} aria-label={column.title} className="lg:col-span-2">
+          <nav key={column.title} aria-label={column.title}>
             <h2 className="text-body font-medium tracking-normal">{column.title}</h2>
             <ul className="mt-3 flex list-none flex-col gap-2 p-0">
               {column.links.map((link) => (
@@ -63,7 +63,7 @@ export function SiteFooter() {
           </nav>
         ))}
 
-        <div className="col-span-2 lg:col-span-4 lg:col-start-9">
+        <div className="col-span-2 lg:col-span-1">
           <h2 className="text-body font-medium tracking-normal">Pengelola</h2>
           <p className="mt-3">Dinas Komunikasi dan Informatika Kota Bandar Lampung</p>
           <p className="mt-2">Proyek Mandiri, Semester 5. Sistem Pemantauan Cerdas Lalu Lintas berbasis deep learning.</p>

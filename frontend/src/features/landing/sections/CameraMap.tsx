@@ -1,24 +1,14 @@
-import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import { Link } from "react-router-dom";
+import { cameraPin, OSM_ATTRIBUTION, OSM_TILES } from "@/components/map/cameraPin";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
-import { SIGER_HEIGHT, SIGER_WIDTH, sigerPath } from "@/components/siger/sigerPath";
 import { CAMERA_BOUNDS, CAMERAS, VEHICLE_LABELS, type CameraSample, type VehicleCounts } from "../data/cameras";
 import { useSampleCounts } from "../hooks/useSampleCounts";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-
-function pinIcon(active: boolean) {
-  return L.divIcon({
-    className: "",
-    iconSize: [30, 18],
-    iconAnchor: [15, 18],
-    html: `<svg class="camera-pin" data-active="${active}" viewBox="0 0 ${SIGER_WIDTH} ${SIGER_HEIGHT}" width="30" height="18" fill="currentColor" aria-hidden="true"><path d="${sigerPath}"/></svg>`,
-  });
-}
 
 /** Shows all three cameras first; after the visitor picks one, flies to it. */
 function FlyTo({ camera }: { camera: CameraSample }) {
@@ -39,7 +29,7 @@ export function CameraMap() {
   const camera = CAMERAS.find((c) => c.id === activeId) ?? CAMERAS[0];
   const counts = useSampleCounts(camera.typical);
   const total = counts.car + counts.motorcycle + counts.bus + counts.truck;
-  const icons = useMemo(() => ({ on: pinIcon(true), off: pinIcon(false) }), []);
+  const icons = useMemo(() => ({ on: cameraPin(true), off: cameraPin(false) }), []);
 
   const next = () => {
     const index = CAMERAS.findIndex((c) => c.id === activeId);
@@ -74,10 +64,7 @@ export function CameraMap() {
             className="city-map h-full w-full"
             aria-label="Peta Kota Bandar Lampung dengan tiga titik kamera"
           >
-            <TileLayer
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            />
+            <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} />
             {CAMERAS.map((c) => (
               <Marker
                 key={c.id}
@@ -166,10 +153,10 @@ function Readout({ counts, total }: { counts: VehicleCounts; total: number }) {
       <dl className="m-0 mt-4 flex flex-wrap gap-x-7 gap-y-2">
         {keys.map((key) => (
           <div key={key} className="flex items-baseline gap-2">
-            <dd className="m-0 text-lead font-medium">
+            <dt className="order-2">{VEHICLE_LABELS[key]}</dt>
+            <dd className="order-1 m-0 text-lead font-medium">
               <AnimatedNumber value={counts[key]} />
             </dd>
-            <dt>{VEHICLE_LABELS[key]}</dt>
           </div>
         ))}
       </dl>

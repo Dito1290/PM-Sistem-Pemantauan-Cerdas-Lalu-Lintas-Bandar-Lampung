@@ -15,7 +15,7 @@ export function Closing() {
   };
 
   return (
-    <section id="masuk" aria-label="Masuk" className="page-x bg-ground py-[clamp(120px,14vw,220px)]">
+    <section id="masuk" aria-label="Masuk" className="page-x bg-ground py-[clamp(120px,14vw,220px)] text-center">
       <Reveal>
         <form onSubmit={submit}>
           <p className="m-0 text-[9.5vw] leading-[1.05] font-medium tracking-[-0.05em] lg:text-display">
@@ -43,7 +43,7 @@ export function Closing() {
         </form>
       </Reveal>
       <Reveal order={1}>
-        <p className="mt-8 max-w-[52ch] text-muted">
+        <p className="mx-auto mt-8 max-w-[52ch] text-muted">
           Kamu diarahkan ke halaman masuk dengan nama pengguna sudah terisi. Akun dibuat oleh admin Diskominfo.
         </p>
       </Reveal>

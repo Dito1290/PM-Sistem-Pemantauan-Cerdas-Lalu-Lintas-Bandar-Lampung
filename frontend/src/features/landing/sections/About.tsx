@@ -54,7 +54,7 @@ export function About() {
           </Reveal>
         </div>
 
-        <div className="flex flex-col gap-12 lg:max-w-[440px] lg:justify-self-end">
+        <div className="flex flex-col gap-12 lg:justify-center">
           {BLOCKS.map((block, i) => (
             <Reveal key={block.title} order={i + 1}>
               <h3 className="text-lead leading-tight tracking-[-0.02em]">{block.title}</h3>
