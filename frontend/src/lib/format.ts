@@ -1,38 +1,53 @@
-/** The API speaks UTC; people in the control room read WIB. */
-export const TIMEZONE = "Asia/Jakarta";
+/** Number and time formatting for Indonesian readers, always in WIB. */
 
-const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
-const time = new Intl.DateTimeFormat("id-ID", { timeZone: TIMEZONE, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const hour = new Intl.DateTimeFormat("id-ID", { timeZone: TIMEZONE, hour: "2-digit", minute: "2-digit" });
-const dateTime = new Intl.DateTimeFormat("id-ID", {
-  timeZone: TIMEZONE,
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const day = new Intl.DateTimeFormat("id-ID", { timeZone: TIMEZONE, weekday: "short", day: "numeric", month: "short" });
-// en-CA formats as YYYY-MM-DD, the shape the daily endpoints expect.
-const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+const TIME_ZONE = "Asia/Jakarta";
 
-export const fmtNumber = (n: number) => number.format(n);
-export const fmtTime = (iso: string | null | undefined) => (iso ? `${time.format(new Date(iso))} WIB` : "–");
-export const fmtHour = (iso: string) => hour.format(new Date(iso));
-export const fmtDateTime = (iso: string | null | undefined) => (iso ? `${dateTime.format(new Date(iso))} WIB` : "–");
-/** "2026-12-02" (a WIB calendar date) to "Rab, 2 Des". */
-export const fmtDay = (date: string) => day.format(new Date(`${date}T12:00:00+07:00`));
-/** The WIB day of a UTC instant, e.g. "Rab, 2 Des". */
-export const fmtDayOf = (iso: string) => day.format(new Date(iso));
-const hour24 = new Intl.DateTimeFormat("en-GB", { timeZone: TIMEZONE, hour: "2-digit", hourCycle: "h23" });
-/** Hour of day (0-23) in WIB. */
-export const wibHourOf = (ms: number) => Number(hour24.format(ms));
-/** Today (or `daysAgo` before it) as a WIB calendar date, YYYY-MM-DD. */
-export const wibDate = (daysAgo = 0) => isoDay.format(new Date(Date.now() - daysAgo * 86_400_000));
+const integer = new Intl.NumberFormat("id-ID");
+const oneDecimal = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const clock = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const hourMinute = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+const shortDay = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, weekday: "short", day: "numeric" });
+const longDay = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
+const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 
-export function fmtDuration(fromIso: string, toIso: string | null): string {
-  const seconds = Math.max(0, Math.round(((toIso ? Date.parse(toIso) : Date.now()) - Date.parse(fromIso)) / 1000));
-  if (seconds < 60) return `${seconds} detik`;
+export const formatInteger = (n: number) => integer.format(n);
+export const formatDecimal = (n: number) => oneDecimal.format(n);
+
+/** "14.32.08" */
+export const formatClock = (iso: string | Date | number) => clock.format(new Date(iso));
+/** "14.00" */
+export const formatHourMinute = (iso: string | Date) => hourMinute.format(new Date(iso));
+/** "14.00–15.00" for an hour bucket. */
+export const formatHourRange = (iso: string) => {
+  const start = new Date(iso);
+  return `${hourMinute.format(start)}–${hourMinute.format(new Date(start.getTime() + 36e5))}`;
+};
+
+/** A YYYY-MM-DD date read as midnight WIB. */
+const wibDate = (day: string) => new Date(`${day}T00:00:00+07:00`);
+/** "Sen 27" */
+export const formatShortDay = (day: string) => shortDay.format(wibDate(day)).replace(",", "");
+/** "Senin, 27 Oktober" */
+export const formatLongDay = (day: string) => longDay.format(wibDate(day));
+
+/** "Kamis, 29 Oktober" for an instant. */
+export const formatLongDate = (date: Date | number) => longDay.format(new Date(date));
+
+/** Today's date in WIB as YYYY-MM-DD, shifted by `offsetDays`. */
+export function wibDay(offsetDays = 0): string {
+  return isoDay.format(new Date(Date.now() + offsetDays * 864e5));
+}
+
+/** The WIB calendar date (YYYY-MM-DD) of an instant. */
+export const wibDateOf = (iso: string | Date) => isoDay.format(new Date(iso));
+
+/** "baru saja", "12 detik lalu", "3 menit lalu" */
+export function formatAgo(iso: string | number | null, now = Date.now()): string {
+  if (iso === null) return "belum ada data";
+  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  if (seconds < 5) return "baru saja";
+  if (seconds < 60) return `${seconds} detik lalu`;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} menit`;
-  return `${Math.floor(minutes / 60)} jam ${minutes % 60} menit`;
+  if (minutes < 60) return `${minutes} menit lalu`;
+  return `${Math.round(minutes / 60)} jam lalu`;
 }

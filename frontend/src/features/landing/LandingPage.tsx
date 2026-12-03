@@ -2,7 +2,6 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { MotionConfig } from "motion/react";
 import { useEffect } from "react";
-import { SigerClipDefs } from "@/components/siger/SigerClip";
 import { Hero } from "./sections/Hero";
 import { CameraMap } from "./sections/CameraMap";
 import { Pipeline } from "./sections/Pipeline";
@@ -21,7 +20,6 @@ export function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <SigerClipDefs />
       <main>
         <Hero />
         <CameraMap />

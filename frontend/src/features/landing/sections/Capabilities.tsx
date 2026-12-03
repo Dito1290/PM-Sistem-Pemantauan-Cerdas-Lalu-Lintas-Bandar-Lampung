@@ -19,17 +19,16 @@ const TONES: Record<Tone, string> = {
 
 type TileProps = {
   tone: Tone;
-  layout: string;
   name: string;
   line: string;
   order: number;
   children: ReactNode;
 };
 
-function Tile({ tone, layout, name, line, order, children }: TileProps) {
+function Tile({ tone, name, line, order, children }: TileProps) {
   return (
     <motion.li
-      className={`group flex flex-col justify-between gap-6 p-5 lg:p-6 ${TONES[tone]} ${layout}`}
+      className={`group flex flex-col justify-between gap-6 p-5 lg:p-6 min-h-[260px] ${TONES[tone]} lg:min-h-[320px]`}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -10% 0px" }}
@@ -56,23 +55,22 @@ const STATUS: Record<number, { word: string; on: boolean }> = {
 
 export function Capabilities() {
   return (
-    <section id="kemampuan" aria-labelledby="kemampuan-title" className="bg-ground px-[6px] pb-[6px] lg:px-2 lg:pb-2">
-      <ul className="m-0 grid list-none auto-rows-[minmax(28vw,auto)] grid-cols-2 gap-[6px] p-0 lg:auto-rows-[104px] lg:grid-cols-12 lg:gap-2">
-        <li className="col-span-2 row-span-2 flex flex-col justify-between gap-6 bg-surface-2 p-5 lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:p-6">
-          <h2 id="kemampuan-title" className="text-[9vw] lg:text-head">
-            Yang dilihat operator
-          </h2>
-          <p className="max-w-[44ch]">Delapan bagian dasbor, diperbesar dari layar aslinya.</p>
-        </li>
-
+    <section id="kemampuan" aria-labelledby="kemampuan-title" className="bg-ground">
+      <div className="page-x grid gap-6 pt-[clamp(80px,10vw,144px)] pb-10 lg:grid-cols-2 lg:items-end lg:gap-8 lg:pb-14">
+        <h2 id="kemampuan-title" className="text-head">
+          Yang dilihat operator
+        </h2>
+        <p className="max-w-[44ch]">Delapan bagian dasbor, diperbesar dari layar aslinya.</p>
+      </div>
+      {/* Eight equal tiles: two rows of four on a wide screen, two columns on a phone. */}
+      <ul className="m-0 grid list-none grid-cols-1 p-0 sm:grid-cols-2 lg:grid-cols-4">
         <Tile
           tone="field"
-          layout="col-span-2 row-span-3 lg:col-span-6 lg:row-span-4 lg:col-start-7 lg:row-start-1"
           name="Empat jenis kendaraan"
           line="Mobil, motor, bus, dan truk dihitung terpisah."
           order={0}
         >
-          <div className="grid w-max grid-cols-2 gap-2 text-[2rem] lg:text-head">
+          <div className="grid w-max grid-cols-2 gap-2 text-[2rem] lg:text-lead">
             {["Mobil", "Motor", "Bus", "Truk"].map((label) => (
               <span
                 key={label}
@@ -86,7 +84,6 @@ export function Capabilities() {
 
         <Tile
           tone="deep"
-          layout="col-span-2 row-span-2 lg:col-span-3 lg:row-span-4 lg:col-start-1 lg:row-start-3"
           name="Status tiap kamera"
           line="Online, offline, atau menyambung ulang."
           order={1}
@@ -109,7 +106,6 @@ export function Capabilities() {
 
         <Tile
           tone="surface"
-          layout="row-span-2 lg:col-span-3 lg:row-span-2 lg:col-start-4 lg:row-start-3"
           name="Dua peran"
           line="Admin mengelola kamera, operator memantau."
           order={2}
@@ -128,8 +124,7 @@ export function Capabilities() {
         </Tile>
 
         <Tile
-          tone="field"
-          layout="row-span-2 lg:col-span-3 lg:row-span-2 lg:col-start-4 lg:row-start-5"
+          tone="surface-2"
           name="Tiga kamera aktif"
           line="Batas kamera aktif dijaga sistem."
           order={3}
@@ -140,8 +135,7 @@ export function Capabilities() {
         </Tile>
 
         <Tile
-          tone="surface"
-          layout="col-span-2 row-span-2 lg:col-span-6 lg:row-span-2 lg:col-start-7 lg:row-start-5"
+          tone="surface-2"
           name="Statistik per jam dan harian"
           line="Rentang sampai 31 hari, laporan harian sampai setahun."
           order={0}
@@ -160,32 +154,29 @@ export function Capabilities() {
         </Tile>
 
         <Tile
-          tone="surface-2"
-          layout="col-span-2 row-span-3 lg:col-span-6 lg:row-span-4 lg:col-start-1 lg:row-start-7"
+          tone="surface"
           name="Angka tanpa muat ulang"
           line="Data baru didorong ke layar lewat Server-Sent Events."
           order={1}
         >
-          <span className="block text-[22vw] leading-[0.85] font-medium tracking-[-0.05em] lg:text-poster" style={tabular}>
+          <span className="block text-[4rem] leading-[0.85] font-medium tracking-[-0.05em] lg:text-head" style={tabular}>
             1.284
           </span>
         </Tile>
 
         <Tile
-          tone="field"
-          layout="row-span-2 lg:col-span-3 lg:row-span-4 lg:col-start-7 lg:row-start-7"
-          name="Empat indikasi anomali"
-          line="Kepadatan tidak wajar, kamera mati, kendaraan berhenti, dan orang di lajur dikirim ke operator."
+          tone="deep"
+          name="Ambang keyakinan 0,70"
+          line="Deteksi yang ragu tidak ikut dihitung."
           order={2}
         >
           <span className="inline-block bg-ground px-[0.25em] text-[2rem] font-medium text-ink lg:text-head" style={tabular}>
-            4
+            ≥ 0,70
           </span>
         </Tile>
 
         <Tile
-          tone="deep"
-          layout="row-span-2 lg:col-span-3 lg:row-span-4 lg:col-start-10 lg:row-start-7"
+          tone="field"
           name="Sesi 60 menit"
           line="Token masuk kedaluwarsa sendiri."
           order={3}

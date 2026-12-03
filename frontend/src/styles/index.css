@@ -30,6 +30,24 @@
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/*
+ * Dark theme for the dashboard (a control room at night). Set on the
+ * dashboard's root element only, so the public landing page keeps its look.
+ * The red board and the Siger stay red; grey paper turns to near-black.
+ */
+[data-theme="dark"] {
+  --color-ground: #161011;
+  --color-surface: #221a1b;
+  --color-surface-2: #3a2c2e;
+  --color-ink: #f0e4e5;
+  --color-muted: #c4aeb0;
+  --color-accent: #a8131f;
+  --color-accent-ink: #f7eeee;
+  --color-deep: #0d0606;
+  --color-deep-ink: #f0e4e5;
+  color-scheme: dark;
+}
+
 @layer base {
   html {
     background: var(--color-ground);
@@ -129,48 +147,108 @@
     border-radius: 50%;
     background: var(--color-field-ink);
   }
-  /* Text inputs and selects in the login form and dashboard. */
-  .field {
-    width: 100%;
-    min-height: 44px;
-    padding: 0.5rem 0.75rem;
-    border: 0;
-    border-bottom: 2px solid var(--color-muted);
-    background: var(--color-surface-2);
-    color: var(--color-ink);
-    font: inherit;
-  }
-  .field:focus { outline: none; border-bottom-color: var(--color-ink); background: var(--color-surface); }
-  .field[aria-invalid="true"] { border-bottom-color: var(--color-deep); }
-
-  /* Dashboard tables: recessive rules, right-aligned tabular numbers. */
-  .data-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--text-small);
-  }
-  .data-table th {
-    position: sticky;
-    top: 0;
-    background: var(--color-ground);
-    font-weight: 500;
-    text-align: left;
-  }
-  .data-table th,
-  .data-table td {
-    padding: 0.6rem 0.75rem;
-    border-bottom: 1px solid var(--color-surface-2);
-    vertical-align: top;
-  }
-  .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-
   .range:active::-webkit-slider-thumb { transform: scale(1.15); }
   @media (pointer: coarse) {
     .range::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -19px; }
     .range::-moz-range-thumb { width: 44px; height: 44px; }
   }
 
+  /*
+   * Application controls (login and dashboard). One button height, square
+   * corners; only the primary action carries the Siger cut.
+   */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding-inline: 1.25rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 150ms, color 150ms, transform 150ms var(--ease-out-quint);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { cursor: not-allowed; opacity: 0.55; }
+  .btn-primary { background: var(--color-accent); color: var(--color-accent-ink); }
+  .btn-primary:not(:disabled):hover { background: var(--color-deep); }
+  .btn-quiet { background: var(--color-surface-2); color: var(--color-ink); }
+  .btn-quiet:not(:disabled):hover { background: var(--color-surface); }
+  .btn-danger { background: var(--color-deep); color: var(--color-deep-ink); }
+  .btn-danger:not(:disabled):hover { background: var(--color-ink); }
+  .btn-text {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .btn-text:hover { text-decoration-thickness: 2px; }
+
+  /* Form fields: a filled block, focus marked by the ink outline from :focus-visible. */
+  .field-input {
+    display: block;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.75rem 1rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-bottom: 2px solid transparent;
+    transition: border-color 150ms, background-color 150ms;
+  }
+  .field-input::placeholder { color: var(--color-muted); }
+  .field-input:focus { outline: none; border-bottom-color: var(--color-ink); background: var(--color-ground); }
+  .field-input[aria-invalid="true"] { border-bottom-color: var(--color-ink); }
+
+  /* Data tables: the one place lines belong. */
+  .data-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .data-table th { text-align: left; font-weight: 500; padding: 0.75rem 1rem 0.75rem 0; }
+  .data-table td { padding: 0.75rem 1rem 0.75rem 0; vertical-align: middle; }
+  .data-table tbody tr { border-top: 1px solid var(--color-surface-2); }
+  .data-table .num { text-align: right; }
+
+  /* A dialog really floats, so it is the one surface that carries a shadow. */
+  .app-dialog {
+    margin: auto;
+    width: min(560px, calc(100vw - 2rem));
+    max-height: calc(100svh - 2rem);
+    padding: 0;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    box-shadow: 0 24px 64px rgb(40 8 10 / 0.28); /* taste-skill-ignore: a modal dialog floats */
+  }
+  .app-dialog::backdrop { background: rgb(40 8 10 / 0.45); }
+  .app-dialog[open] { animation: dialog-in 260ms var(--ease-out-quint); }
+  .app-dialog[open]::backdrop { animation: fade-in 260ms ease-out; }
+
+  /* Runs a block to both page edges from inside a padded column. */
+  .bleed {
+    margin-inline: calc(-1 * clamp(1rem, 2.2vw, 2rem));
+    padding-inline: clamp(1rem, 2.2vw, 2rem);
+  }
+
+  /* Chart columns rise from the baseline, one after another (delay set inline). */
+  .col-grow {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: col-grow 700ms var(--ease-out-quint) backwards;
+  }
+  .fade-late { animation: fade-in 400ms ease-out 650ms backwards; }
+
+  /* One ring per live event, restarted by remounting it. */
+  .pulse-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: currentColor;
+    animation: pulse-ring 900ms ease-out forwards;
+  }
 }
+
+@keyframes col-grow { from { transform: scaleY(0); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; translate: 0 14px; scale: 0.98; } }
+@keyframes pulse-ring { from { opacity: 0.6; scale: 1; } to { opacity: 0; scale: 2.8; } }
+@keyframes pin-drop { from { opacity: 0; translate: 0 -16px; } }
 
 /*
  * Leaflet overrides. Unlayered on purpose: leaflet.css is unlayered, and
@@ -196,10 +274,15 @@
   color: var(--color-ink);
   background: var(--color-ground);
 }
+[data-theme="dark"] .city-map .leaflet-tile-pane {
+  filter: grayscale(1) invert(1) brightness(0.8) contrast(0.95);
+}
 .camera-pin {
   color: var(--color-ink);
   transition: transform 200ms var(--ease-out-quint);
   transform-origin: 50% 100%;
+  /* `translate` is its own property, so the drop never fights the active scale. */
+  animation: pin-drop 520ms var(--ease-out-quint) 300ms backwards;
 }
 .camera-pin[data-active="true"] { transform: scale(1.45); }
 .camera-pin[data-active="false"] { opacity: 0.75; }

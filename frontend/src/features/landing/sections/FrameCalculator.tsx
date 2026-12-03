@@ -8,6 +8,7 @@ const CAMERAS = 3;
 const FRAMES_PER_SECOND = 1 / 0.2;
 
 const thousands = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
+const formatThousands = (n: number) => thousands.format(n);
 
 export function FrameCalculator() {
   const [hours, setHours] = useState(12);
@@ -25,13 +26,14 @@ export function FrameCalculator() {
         <Siger className="block h-auto w-full" />
       </Reveal>
 
-      <div className="mt-14 grid gap-10 lg:mt-20 lg:grid-cols-2 lg:gap-8">
+      {/* One centred column: question, slider, answer, all on the Siger's axis. */}
+      <div className="mx-auto mt-12 flex w-full max-w-[640px] flex-col items-center text-center lg:mt-16">
         <Reveal>
           <h2 id="angka-title" className="text-lead tracking-[-0.03em] lg:text-head">
             Berapa jam kamera menyala?
           </h2>
         </Reveal>
-        <Reveal order={1} className="w-full max-w-[400px] lg:pt-3">
+        <Reveal order={1} className="mt-10 w-full max-w-[400px]">
           <div data-ui>
             <label htmlFor={inputId} className="flex items-baseline justify-between">
               <span>Jam menyala per hari</span>
@@ -51,18 +53,16 @@ export function FrameCalculator() {
             />
           </div>
         </Reveal>
-      </div>
 
-      <div className="mt-[clamp(64px,9vw,144px)] grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-8">
-        <p className="m-0 flex flex-col leading-[0.8] lg:flex-row lg:items-baseline lg:gap-[0.06em]">
+        <p className="mt-[clamp(48px,6vw,96px)] mb-0 flex flex-col items-center leading-[0.8]">
           <AnimatedNumber
             value={framesInThousands}
-            format={(n) => thousands.format(n)}
+            format={formatThousands}
             className="text-[30vw] font-medium tracking-[-0.05em] lg:text-poster"
           />
-          <span className="mt-3 text-lead lg:mt-0 lg:text-head lg:tracking-[-0.03em]">ribu frame</span>
+          <span className="mt-4 text-lead lg:text-head lg:tracking-[-0.03em]">ribu frame</span>
         </p>
-        <p className="max-w-[40ch]">
+        <p className="mt-8 max-w-[40ch]">
           {CAMERAS} kamera × 5 frame per detik (satu tiap 0,2 detik) × 3.600 detik × jam menyala. Semua angka dari
           konfigurasi sistem.
         </p>
