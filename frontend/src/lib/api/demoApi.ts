@@ -166,7 +166,7 @@ function makeAnomaly(id: number, cameraId: number, type: AnomalyType, startedMin
     id, camera_id: cameraId, camera_name: name, type,
     status: endedMin === null ? "active" : "ended",
     started_at: ago(startedMin), ended_at: endedMin === null ? null : ago(endedMin),
-    message: ANOMALY_TEXT[type](name), details: null,
+    message: ANOMALY_TEXT[type](name), details: {},
     photo_url: type === "camera_offline" ? null : `/api/anomalies/${id}/photo`, review: null,
   };
 }
@@ -303,16 +303,21 @@ export const demoApi: Api = {
     });
   },
 
-  async anomalies(query) {
+  async anomalies(filter) {
     await wait();
     requireSession();
-    return anomalies.filter(
+    const rows = anomalies.filter(
       (a) =>
-        (!query.status || a.status === query.status) &&
-        (!query.type || a.type === query.type) &&
-        (!query.camera_id || a.camera_id === query.camera_id) &&
-        (!query.review || (query.review === "pending" ? a.review === null : a.review?.verdict === query.review)),
+        (!filter.status || a.status === filter.status) &&
+        (!filter.camera_id || a.camera_id === filter.camera_id) &&
+        (!filter.type || a.type === filter.type) &&
+        (!filter.review || (filter.review === "pending" ? a.review === null : a.review?.verdict === filter.review)),
     );
+    const start = (filter.page - 1) * filter.per_page;
+    return {
+      data: rows.slice(start, start + filter.per_page),
+      meta: { page: filter.page, per_page: filter.per_page, total: rows.length, pages: Math.ceil(rows.length / filter.per_page) },
+    };
   },
   async reviewAnomaly(id, verdict, note) {
     await wait();
@@ -323,6 +328,20 @@ export const demoApi: Api = {
     anomalies = anomalies.map((a) => (a.id === id ? updated : a));
     anomalyListener?.({ ...updated, change: "reviewed" });
     return updated;
+  },
+  async reviewSummary() {
+    await wait();
+    requireSession();
+    return cameras.flatMap((camera) => {
+      const mine = anomalies.filter((a) => a.camera_id === camera.id);
+      const types = [...new Set(mine.map((a) => a.type))];
+      return types.map((type) => {
+        const alerts = mine.filter((a) => a.type === type);
+        const reviewed = alerts.filter((a) => a.review).length;
+        const correct = alerts.filter((a) => a.review?.verdict === "true").length;
+        return { camera_id: camera.id, camera_name: camera.name, type, alerts: alerts.length, reviewed, correct, precision: reviewed ? correct / reviewed : null };
+      });
+    });
   },
   async anomalyPhoto() {
     await wait();

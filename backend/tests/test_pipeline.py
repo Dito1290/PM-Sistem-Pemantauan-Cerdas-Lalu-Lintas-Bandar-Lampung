@@ -95,6 +95,16 @@ def test_missing_weights_are_not_downloaded(tmp_path):
         load_model(str(tmp_path / "yolo11n.pt"))
 
 
+def test_exported_model_folder_is_loaded(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    folder = tmp_path / "yolo26n_openvino_model"
+    folder.mkdir()
+    monkeypatch.setitem(sys.modules, "ultralytics", types.SimpleNamespace(YOLO=lambda path: path))
+    assert load_model(str(folder)) == str(folder.resolve())
+
+
 # --- Celery detection task -------------------------------------------------------
 
 @pytest.fixture

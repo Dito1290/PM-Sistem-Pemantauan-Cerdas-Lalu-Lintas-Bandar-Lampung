@@ -1,5 +1,5 @@
-import { ApiError, currentToken, notifyUnauthorized, request } from "./client";
-import type { Anomaly, AnomalyEvent, Api, Camera, DailyStat, Detection, DetectionEvent, HourlyStat, LoginResult, Summary, User } from "./types";
+import { request, requestBlob, requestWithMeta } from "./client";
+import type { Anomaly, Api, Camera, DailyStat, Detection, DetectionEvent, HourlyStat, LoginResult, AnomalyEvent, PageMeta, ReviewSummaryRow, Summary, User } from "./types";
 
 /** The real backend, reached through the Vite proxy at /api (see vite.config.ts). */
 export const httpApi: Api = {
@@ -27,16 +27,11 @@ export const httpApi: Api = {
   detections: (id, perPage) =>
     request<Detection[]>(`/api/cameras/${id}/detections`, { query: { per_page: perPage, order: "desc" } }),
 
-  anomalies: (query) => request<Anomaly[]>("/api/anomalies", { query: { ...query, per_page: 100 } }),
+  anomalies: (filter) => requestWithMeta<Anomaly[], PageMeta>("/api/anomalies", { query: filter }),
   reviewAnomaly: (id, verdict, note) =>
-    request<Anomaly>(`/api/anomalies/${id}/review`, { method: "POST", body: { verdict, note: note || null } }),
-  anomalyPhoto: async (id) => {
-    const token = currentToken();
-    const response = await fetch(`/api/anomalies/${id}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    if (response.status === 401 && token) notifyUnauthorized("invalid_token");
-    if (!response.ok) throw new ApiError(response.status, "photo_unavailable", "Foto tidak tersedia.");
-    return response.blob();
-  },
+    request<Anomaly>(`/api/anomalies/${id}/review`, { method: "POST", body: { verdict, note } }),
+  reviewSummary: () => request<ReviewSummaryRow[]>("/api/anomalies/review-summary"),
+  anomalyPhoto: (path) => requestBlob(path),
 
   openDetectionStream(token, { onEvent, onConnection, onAnomaly }) {
     // EventSource cannot send headers, so this endpoint takes the token in the query.

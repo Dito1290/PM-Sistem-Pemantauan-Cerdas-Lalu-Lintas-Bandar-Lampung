@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { api, type AnomalyEvent, type DetectionEvent, type StreamConnection, type Summary } from "@/lib/api";
-import { ANOMALY_LABEL } from "../anomalies/labels";
+import { ANOMALY_LABELS } from "../anomaly/labels";
 import { keys } from "../queries";
 import { readAlert, writeAlert, type AlertSettings } from "./alert";
 
@@ -85,7 +85,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         setNewAnomaly(event);
         if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(`${ANOMALY_LABEL[event.type]}: ${event.camera_name ?? `Kamera ${event.camera_id}`}`, {
+          new Notification(`${ANOMALY_LABELS[event.type]}: ${event.camera_name ?? `Kamera ${event.camera_id}`}`, {
             body: event.message,
             tag: `citysight-anomaly-${event.id}`,
             icon: "/siger.svg",

@@ -53,7 +53,22 @@ type RequestOptions = {
 };
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, query, anonymous = false } = options;
+  return (await send(path, options))?.data as T;
+}
+
+/** Like request(), but also returns the envelope's `meta` (pagination). */
+export async function requestWithMeta<T, M>(path: string, options: RequestOptions = {}): Promise<{ data: T; meta: M }> {
+  const payload = await send(path, options);
+  return { data: payload?.data as T, meta: payload?.meta as M };
+}
+
+/** A binary file behind the login (anomaly photos), with the same error handling. */
+export async function requestBlob(path: string): Promise<Blob> {
+  return (await send(path, { raw: true })) as Blob;
+}
+
+async function send(path: string, options: RequestOptions & { raw?: boolean }) {
+  const { method = "GET", body, query, anonymous = false, raw = false } = options;
   const url = new URL(path, window.location.origin);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));
@@ -71,10 +86,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(0, "network_error", "Tidak dapat terhubung ke server. Periksa koneksi atau pastikan backend berjalan.");
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return undefined;
+  if (raw && response.ok) return response.blob();
 
   const payload = await response.json().catch(() => null);
-  if (response.ok) return payload?.data as T;
+  if (response.ok) return payload;
 
   const error = payload?.error;
   const retryAfter = Number(response.headers.get("Retry-After")) || null;

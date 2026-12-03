@@ -9,7 +9,7 @@ import { useNow } from "@/lib/useNow";
 import { ConnectionStatus } from "./components/StatusLabel";
 import { LiveProvider, useLive } from "./live/LiveProvider";
 import { useTheme } from "./theme";
-import { ANOMALY_LABEL } from "./anomalies/labels";
+import { ANOMALY_LABELS } from "./anomaly/labels";
 import { useAnomalies } from "./queries";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -55,7 +55,7 @@ function NavItem({ to, end, badge, children }: { to: string; end?: boolean; badg
 function Shell() {
   const { user, logout } = useAuth();
   const { connection, lastEventAt, newAnomaly, dismissAnomaly } = useLive();
-  const activeAnomalies = useAnomalies({ status: "active" }).data?.length ?? 0;
+  const activeAnomalies = useAnomalies({ status: "active", page: 1, per_page: 1 }).data?.meta.total ?? 0;
   const now = useNow();
   const location = useLocation();
   const outlet = useOutlet();
@@ -82,8 +82,8 @@ function Shell() {
           <NavItem to="/dasbor" end>
             Ringkasan
           </NavItem>
-          <NavItem to="/dasbor/peringatan" badge={activeAnomalies}>
-            Peringatan
+          <NavItem to="/dasbor/anomali" badge={activeAnomalies}>
+            Anomali
           </NavItem>
           <NavItem to="/dasbor/ruang-kendali">Ruang kendali</NavItem>
           {user?.role === "admin" ? <NavItem to="/dasbor/kelola">Kelola kamera</NavItem> : null}
@@ -111,11 +111,11 @@ function Shell() {
       {newAnomaly ? (
         <div role="alert" className="page-x flex flex-wrap items-center gap-x-4 gap-y-1 bg-accent py-3 text-accent-ink">
           <span className="font-medium">
-            Peringatan baru: {ANOMALY_LABEL[newAnomaly.type]} di {newAnomaly.camera_name ?? `Kamera ${newAnomaly.camera_id}`}
+            Peringatan baru: {ANOMALY_LABELS[newAnomaly.type]} di {newAnomaly.camera_name ?? `Kamera ${newAnomaly.camera_id}`}
           </span>
           <span className="hidden text-small opacity-90 md:inline">{newAnomaly.message}</span>
           <span className="ml-auto flex gap-2">
-            <NavLink to="/dasbor/peringatan" onClick={dismissAnomaly} className="btn-text inline-flex items-center font-medium">
+            <NavLink to="/dasbor/anomali" onClick={dismissAnomaly} className="btn-text inline-flex items-center font-medium">
               Lihat
             </NavLink>
             <button type="button" className="btn-text" onClick={dismissAnomaly}>

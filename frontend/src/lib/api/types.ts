@@ -112,7 +112,9 @@ export type AnomalyType = "high_density" | "camera_offline" | "stopped_vehicle" 
 
 export type Verdict = "true" | "false";
 
-/** An indication for the operator, not a certain event (GET /api/anomalies, docs/API_ANOMALI.md). */
+export type AnomalyReview = { verdict: Verdict; note: string | null; by: string; at: string };
+
+/** GET /api/anomalies. Every alert is an indication for an operator to check, not a confirmed event. */
 export type Anomaly = {
   id: number;
   camera_id: number;
@@ -122,20 +124,36 @@ export type Anomaly = {
   started_at: string;
   ended_at: string | null;
   message: string;
-  details: Record<string, unknown> | null;
+  details: Record<string, unknown>;
+  /** Needs the login header, so fetch it with api.anomalyPhoto(). */
   photo_url: string | null;
-  review: { verdict: Verdict; note: string | null; by: string; at: string } | null;
+  review: AnomalyReview | null;
+};
+
+export type AnomalyFilter = {
+  status?: "active" | "ended";
+  camera_id?: number;
+  type?: AnomalyType;
+  review?: "pending" | Verdict;
+  page: number;
+  per_page: number;
+};
+
+export type PageMeta = { page: number; per_page: number; total: number; pages: number };
+
+/** GET /api/anomalies/review-summary: operator verdicts per camera and type, last 30 days. */
+export type ReviewSummaryRow = {
+  camera_id: number;
+  camera_name: string;
+  type: AnomalyType;
+  alerts: number;
+  reviewed: number;
+  correct: number;
+  precision: number | null;
 };
 
 /** Payload of each `anomaly` event on the live feed. */
 export type AnomalyEvent = Anomaly & { change: "started" | "ended" | "reviewed" };
-
-export type AnomalyQuery = {
-  status?: "active" | "ended";
-  review?: "pending" | Verdict;
-  type?: AnomalyType;
-  camera_id?: number;
-};
 
 export type FieldError = { field: string | null; message: string };
 
@@ -161,10 +179,10 @@ export type Api = {
   hourly(id: number, from: Date, to: Date): Promise<HourlyStat[]>;
   daily(id: number, from: string, to: string): Promise<DailyStat[]>;
   detections(id: number, perPage: number): Promise<Detection[]>;
-  anomalies(query: AnomalyQuery): Promise<Anomaly[]>;
+  anomalies(filter: AnomalyFilter): Promise<{ data: Anomaly[]; meta: PageMeta }>;
   reviewAnomaly(id: number, verdict: Verdict, note: string | null): Promise<Anomaly>;
-  /** The JPEG taken when the indication started; needs the login header, so it comes back as a Blob. */
-  anomalyPhoto(id: number): Promise<Blob>;
+  reviewSummary(): Promise<ReviewSummaryRow[]>;
+  anomalyPhoto(path: string): Promise<Blob>;
   /** Opens the live feed; returns a function that closes it. */
   openDetectionStream(token: string, handlers: StreamHandlers): () => void;
 };

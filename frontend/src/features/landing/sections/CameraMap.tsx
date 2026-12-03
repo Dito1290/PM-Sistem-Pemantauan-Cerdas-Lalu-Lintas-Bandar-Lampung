@@ -151,7 +151,8 @@ export function CameraMap() {
 
 function formatTime(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  // Always WIB: the cameras are in Bandar Lampung whatever the visitor's clock says.
+  return `${new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB`;
 }
 
 /** Big, clear view of the selected camera's live feed, in the side panel.

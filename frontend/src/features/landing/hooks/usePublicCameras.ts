@@ -60,7 +60,8 @@ export function usePublicCameras(): Map<string, PublicCamera> {
       }
     };
     load();
-    const id = window.setInterval(load, POLL_MS);
+    // A hidden tab keeps no one informed but would still pull a ~1 MB frame per poll.
+    const id = window.setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(id);
