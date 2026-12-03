@@ -10,14 +10,11 @@ type SigerPhotoProps = {
   className?: string;
 };
 
-/**
- * A photograph inside the Siger, toned into the accent colour (multiply on a
- * flat accent field). Needs <SigerClipDefs /> once on the page.
- */
+/** A photograph inside the Siger, in its own colours. Needs <SigerClipDefs /> once on the page. */
 export function SigerPhoto({ src, width, height, className = "" }: SigerPhotoProps) {
   return (
     <div
-      className={`relative aspect-[1000/600] w-full overflow-hidden bg-accent ${className}`}
+      className={`relative aspect-[1000/600] w-full overflow-hidden bg-surface-2 ${className}`}
       style={{ clipPath: `url(#${SIGER_CLIP_ID})` }}
     >
       <motion.img
@@ -27,7 +24,6 @@ export function SigerPhoto({ src, width, height, className = "" }: SigerPhotoPro
         height={height}
         fetchPriority="high"
         className="absolute inset-0 h-full w-full object-cover"
-        style={{ mixBlendMode: "multiply", filter: "grayscale(1) contrast(1.15)" }}
         initial={{ scale: 1.12 }}
         animate={{ scale: 1 }}
         transition={{ duration: 2.4, ease: EASE }}

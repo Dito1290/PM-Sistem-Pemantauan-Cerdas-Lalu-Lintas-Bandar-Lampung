@@ -4,10 +4,10 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { Siger } from "@/components/siger/Siger";
-import { SigerPhoto } from "@/components/siger/SigerPhoto";
 import type { SummaryCamera } from "@/lib/api";
 import { formatClock, formatLongDate } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
+import { CameraFeed } from "../components/CameraFeed";
 import { LoadError, Loading } from "../components/QueryState";
 import { Sparkline } from "../components/Sparkline";
 import { VehicleBars } from "../components/VehicleBars";
@@ -172,8 +172,8 @@ export function ControlRoomPage() {
                   Padat · batas {alert.threshold} kendaraan per frame
                 </p>
               ) : null}
-              <div className="mt-10 hidden w-full max-w-[520px] lg:block" aria-hidden="true">
-                <SigerPhoto src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg" width={1920} height={1080} className="!bg-deep" />
+              <div className="mt-8 w-full max-w-[720px]">
+                <CameraFeed cameraId={current.id} name={current.name} active />
               </div>
             </motion.section>
           </AnimatePresence>

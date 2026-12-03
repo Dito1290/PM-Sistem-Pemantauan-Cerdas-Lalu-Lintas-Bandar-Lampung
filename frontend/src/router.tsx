@@ -27,6 +27,10 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import("./features/dashboard/camera/CameraPage")).CameraPage }),
       },
       {
+        path: "peringatan",
+        lazy: async () => ({ Component: (await import("./features/dashboard/anomalies/AnomaliesPage")).AnomaliesPage }),
+      },
+      {
         path: "ruang-kendali",
         lazy: async () => ({ Component: (await import("./features/dashboard/control/ControlRoomPage")).ControlRoomPage }),
       },

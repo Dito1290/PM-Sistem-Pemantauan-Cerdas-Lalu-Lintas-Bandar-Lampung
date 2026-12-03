@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { api, type DetectionEvent, type StreamConnection, type Summary } from "@/lib/api";
+import { api, type AnomalyEvent, type DetectionEvent, type StreamConnection, type Summary } from "@/lib/api";
+import { ANOMALY_LABEL } from "../anomalies/labels";
 import { keys } from "../queries";
 import { readAlert, writeAlert, type AlertSettings } from "./alert";
 
@@ -28,11 +29,23 @@ type Feed = {
   history: Record<number, Point[]>;
 };
 
-type LiveValue = Feed & { alert: AlertSettings; setAlert: (next: AlertSettings) => void };
+type LiveValue = Feed & {
+  alert: AlertSettings;
+  setAlert: (next: AlertSettings) => void;
+  /** The newest indication that started while this screen was open, until the operator dismisses it. */
+  newAnomaly: AnomalyEvent | null;
+  dismissAnomaly: () => void;
+};
 
 const EMPTY_FEED: Feed = { connection: "idle", latest: {}, lastEventAt: null, history: {} };
 
-const LiveContext = createContext<LiveValue>({ ...EMPTY_FEED, alert: { threshold: null, notify: false }, setAlert: () => {} });
+const LiveContext = createContext<LiveValue>({
+  ...EMPTY_FEED,
+  alert: { threshold: null, notify: false },
+  setAlert: () => {},
+  newAnomaly: null,
+  dismissAnomaly: () => {},
+});
 
 /** True when a frame count reaches the operator's crowding threshold. */
 export const isCrowded = (total: number | undefined, alert: AlertSettings) =>
@@ -44,6 +57,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [feed, setFeed] = useState<Feed>(EMPTY_FEED);
   const [alert, setAlertState] = useState<AlertSettings>(readAlert);
   const [attempt, setAttempt] = useState(0);
+  const [newAnomaly, setNewAnomaly] = useState<AnomalyEvent | null>(null);
+  const dismissAnomaly = useCallback(() => setNewAnomaly(null), []);
   const buffer = useRef<Record<number, DetectionEvent>>({});
   const alertRef = useRef(alert);
   const notifiedAt = useRef(new Map<number, number>());
@@ -61,6 +76,22 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       onEvent: (event) => {
         buffer.current[event.camera_id] = event;
       },
+      onAnomaly: (event) => {
+        void queryClient.invalidateQueries({ queryKey: keys.anomalies });
+        if (event.change !== "started") {
+          // Ended or reviewed elsewhere: the banner for it is no longer news.
+          setNewAnomaly((current) => (current?.id === event.id ? null : current));
+          return;
+        }
+        setNewAnomaly(event);
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification(`${ANOMALY_LABEL[event.type]}: ${event.camera_name ?? `Kamera ${event.camera_id}`}`, {
+            body: event.message,
+            tag: `citysight-anomaly-${event.id}`,
+            icon: "/siger.svg",
+          });
+        }
+      },
       onConnection: (connection) => {
         setFeed((current) => ({ ...current, connection }));
         if (connection === "closed") {
@@ -76,7 +107,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(retry);
       close();
     };
-  }, [token, attempt]);
+  }, [token, attempt, queryClient]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -114,7 +145,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient]);
 
-  const value = useMemo(() => ({ ...feed, alert, setAlert }), [feed, alert, setAlert]);
+  const value = useMemo(
+    () => ({ ...feed, alert, setAlert, newAnomaly, dismissAnomaly }),
+    [feed, alert, setAlert, newAnomaly, dismissAnomaly],
+  );
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }
 

@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "@/lib/api";
 import { formatAgo, formatClock, formatInteger } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
+import { CameraFeed } from "../components/CameraFeed";
 import { LiveBoard } from "../components/LiveBoard";
 import { Loading, LoadError } from "../components/QueryState";
 import { StreamStatus } from "../components/StatusLabel";
@@ -86,6 +87,7 @@ export function CameraPage() {
         }
         counts={frame}
         totalLabel="kendaraan di frame terakhir"
+        media={<CameraFeed cameraId={info.id} name={info.name} active={info.status === "active"} />}
         aside={
           <>
             <p className="m-0">{frame ? `Frame pukul ${formatClock(frame.timestamp)} WIB` : "Belum ada frame"}</p>

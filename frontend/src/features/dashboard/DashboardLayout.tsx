@@ -9,6 +9,8 @@ import { useNow } from "@/lib/useNow";
 import { ConnectionStatus } from "./components/StatusLabel";
 import { LiveProvider, useLive } from "./live/LiveProvider";
 import { useTheme } from "./theme";
+import { ANOMALY_LABEL } from "./anomalies/labels";
+import { useAnomalies } from "./queries";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -25,12 +27,18 @@ export function DashboardLayout() {
 const ROLE_LABEL = { admin: "Admin", operator: "Operator" } as const;
 
 /** A nav link whose underline slides from the old page to the new one. */
-function NavItem({ to, end, children }: { to: string; end?: boolean; children: string }) {
+function NavItem({ to, end, badge, children }: { to: string; end?: boolean; badge?: number; children: string }) {
   return (
     <NavLink to={to} end={end} className="relative py-2">
       {({ isActive }) => (
         <>
           <span className={isActive ? "font-medium" : "opacity-80 transition-opacity hover:opacity-100"}>{children}</span>
+          {badge ? (
+            <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-small font-medium text-accent-ink">
+              {badge}
+              <span className="sr-only"> sedang terjadi</span>
+            </span>
+          ) : null}
           {isActive ? (
             <motion.span
               layoutId="nav-underline"
@@ -46,7 +54,8 @@ function NavItem({ to, end, children }: { to: string; end?: boolean; children: s
 
 function Shell() {
   const { user, logout } = useAuth();
-  const { connection, lastEventAt } = useLive();
+  const { connection, lastEventAt, newAnomaly, dismissAnomaly } = useLive();
+  const activeAnomalies = useAnomalies({ status: "active" }).data?.length ?? 0;
   const now = useNow();
   const location = useLocation();
   const outlet = useOutlet();
@@ -73,6 +82,9 @@ function Shell() {
           <NavItem to="/dasbor" end>
             Ringkasan
           </NavItem>
+          <NavItem to="/dasbor/peringatan" badge={activeAnomalies}>
+            Peringatan
+          </NavItem>
           <NavItem to="/dasbor/ruang-kendali">Ruang kendali</NavItem>
           {user?.role === "admin" ? <NavItem to="/dasbor/kelola">Kelola kamera</NavItem> : null}
         </nav>
@@ -95,6 +107,23 @@ function Shell() {
           </button>
         </div>
       </header>
+
+      {newAnomaly ? (
+        <div role="alert" className="page-x flex flex-wrap items-center gap-x-4 gap-y-1 bg-accent py-3 text-accent-ink">
+          <span className="font-medium">
+            Peringatan baru: {ANOMALY_LABEL[newAnomaly.type]} di {newAnomaly.camera_name ?? `Kamera ${newAnomaly.camera_id}`}
+          </span>
+          <span className="hidden text-small opacity-90 md:inline">{newAnomaly.message}</span>
+          <span className="ml-auto flex gap-2">
+            <NavLink to="/dasbor/peringatan" onClick={dismissAnomaly} className="btn-text inline-flex items-center font-medium">
+              Lihat
+            </NavLink>
+            <button type="button" className="btn-text" onClick={dismissAnomaly}>
+              Tutup
+            </button>
+          </span>
+        </div>
+      ) : null}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.main

@@ -1,6 +1,9 @@
 import { ApiError, currentToken, notifyUnauthorized } from "./client";
 import type {
   Aggregate,
+  Anomaly,
+  AnomalyEvent,
+  AnomalyType,
   Api,
   Camera,
   CameraInput,
@@ -147,6 +150,34 @@ function validate(input: Partial<CameraInput>, ownId?: number) {
   }
 }
 
+// Anomalies: a few seeded indications, and a new one now and then on the live feed.
+const DEMO_PHOTO = "/media/ground-level-view-of-jalan-teknika-selatan-poster.jpg";
+const ANOMALY_TEXT: Record<AnomalyType, (camera: string) => string> = {
+  high_density: (c) => `Kepadatan tidak wajar di ${c}: 3 menit berturut-turut jauh di atas kebiasaan jam ini.`,
+  camera_offline: (c) => `Kamera ${c} tidak mengirim gambar selama 5 menit.`,
+  stopped_vehicle: (c) => `Kendaraan berhenti tidak wajar di ${c}: 1 mobil diam sekitar 2 menit di lajur sementara lalu lintas bergerak.`,
+  people_on_road: (c) => `Orang di badan jalan di ${c}: 4 orang berada di lajur jalan selama sekitar 35 detik.`,
+};
+let nextAnomalyId = 105;
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+function makeAnomaly(id: number, cameraId: number, type: AnomalyType, startedMin: number, endedMin: number | null): Anomaly {
+  const name = cameras.find((c) => c.id === cameraId)?.name ?? `Kamera ${cameraId}`;
+  return {
+    id, camera_id: cameraId, camera_name: name, type,
+    status: endedMin === null ? "active" : "ended",
+    started_at: ago(startedMin), ended_at: endedMin === null ? null : ago(endedMin),
+    message: ANOMALY_TEXT[type](name), details: null,
+    photo_url: type === "camera_offline" ? null : `/api/anomalies/${id}/photo`, review: null,
+  };
+}
+let anomalies: Anomaly[] = [
+  makeAnomaly(104, 2, "people_on_road", 3, null),
+  makeAnomaly(103, 1, "stopped_vehicle", 9, null),
+  { ...makeAnomaly(102, 3, "high_density", 95, 70), review: { verdict: "true", note: "Antrean lampu merah", by: "operator", at: ago(68) } },
+  makeAnomaly(101, 1, "camera_offline", 240, 225),
+];
+let anomalyListener: ((event: AnomalyEvent) => void) | null = null;
+
 export const demoApi: Api = {
   async login(username, password) {
     await wait(420);
@@ -272,7 +303,45 @@ export const demoApi: Api = {
     });
   },
 
-  openDetectionStream(_token, { onEvent, onConnection }) {
+  async anomalies(query) {
+    await wait();
+    requireSession();
+    return anomalies.filter(
+      (a) =>
+        (!query.status || a.status === query.status) &&
+        (!query.type || a.type === query.type) &&
+        (!query.camera_id || a.camera_id === query.camera_id) &&
+        (!query.review || (query.review === "pending" ? a.review === null : a.review?.verdict === query.review)),
+    );
+  },
+  async reviewAnomaly(id, verdict, note) {
+    await wait();
+    const user = requireSession();
+    const found = anomalies.find((a) => a.id === id);
+    if (!found) throw new ApiError(404, "not_found", "Anomali tidak ditemukan.");
+    const updated: Anomaly = { ...found, review: { verdict, note: note || null, by: user.username, at: new Date().toISOString() } };
+    anomalies = anomalies.map((a) => (a.id === id ? updated : a));
+    anomalyListener?.({ ...updated, change: "reviewed" });
+    return updated;
+  },
+  async anomalyPhoto() {
+    await wait();
+    requireSession();
+    return (await fetch(DEMO_PHOTO)).blob();
+  },
+
+  openDetectionStream(_token, { onEvent, onConnection, onAnomaly }) {
+    anomalyListener = onAnomaly ?? null;
+    // A new indication every 75 seconds, so the alert flow can be seen in a demo.
+    const raise = setInterval(() => {
+      const active = cameras.filter((c) => c.status === "active");
+      if (!active.length) return;
+      const camera = active[Math.floor(Math.random() * active.length)];
+      const types: AnomalyType[] = ["high_density", "stopped_vehicle", "people_on_road"];
+      const fresh = makeAnomaly(nextAnomalyId++, camera.id, types[Math.floor(Math.random() * types.length)], 0, null);
+      anomalies = [fresh, ...anomalies];
+      onAnomaly?.({ ...fresh, change: "started" });
+    }, 75_000);
     onConnection("connecting");
     const ready = setTimeout(() => onConnection("open"), 400);
     const tick = setInterval(() => {
@@ -285,6 +354,8 @@ export const demoApi: Api = {
     return () => {
       clearTimeout(ready);
       clearInterval(tick);
+      clearInterval(raise);
+      anomalyListener = null;
     };
   },
 };

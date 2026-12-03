@@ -6,6 +6,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import type { FrameCounts, SummaryCamera } from "@/lib/api";
 import { formatAgo, formatClock, formatDecimal, formatInteger } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
+import { CameraFeed } from "../components/CameraFeed";
 import { LiveBoard } from "../components/LiveBoard";
 import { Loading, LoadError } from "../components/QueryState";
 import { StreamStatus } from "../components/StatusLabel";
@@ -86,6 +87,28 @@ export function OverviewPage() {
         </section>
       ) : (
         <>
+        <section aria-labelledby="feed-title" className="mt-10">
+          <h2 id="feed-title" className="text-lead tracking-[-0.03em]">
+            Kamera langsung
+          </h2>
+          <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {per_camera.map((camera) => (
+              <li key={camera.id}>
+                <Link to={`/dasbor/kamera/${camera.id}`} className="group block bg-surface p-3 transition-colors hover:bg-surface-2">
+                  <CameraFeed cameraId={camera.id} name={camera.name} active={camera.status === "active"} />
+                  <p className="m-0 mt-3 flex items-baseline justify-between gap-3">
+                    <span className="font-medium">{camera.name}</span>
+                    <span className="text-small">
+                      {crowded(camera) ? <span className="mr-2 bg-deep px-2 py-0.5 font-medium text-deep-ink">Padat</span> : null}
+                      {latestOf(camera)?.total_vehicle ?? "–"} kendaraan
+                    </span>
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <div className="mt-10">
           <AlertPanel crowdedCount={crowdedCount} />
         </div>

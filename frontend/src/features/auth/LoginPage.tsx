@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { SigerPhoto } from "@/components/siger/SigerPhoto";
+import { Siger } from "@/components/siger/Siger";
 import { TextField } from "@/components/ui/Field";
 import { ApiError, DEMO_MODE } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
@@ -64,38 +64,40 @@ export function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-svh lg:grid-cols-2">
+    <div className="grid min-h-svh bg-ground lg:grid-cols-2">
       <main className="page-x flex flex-col py-6 lg:py-8">
-        <Link to="/" className="self-center text-lead font-medium tracking-[-0.04em]">
+        <Link to="/" className="flex items-center gap-2.5 self-center text-lead font-medium tracking-[-0.04em]">
+          <Siger className="h-auto w-9" />
           CitySight
         </Link>
 
-        <div className="mx-auto my-auto w-full max-w-[480px] py-16">
-          <motion.div {...rise(0)}>
+        <div className="mx-auto my-auto w-full max-w-[440px] py-12">
+          <motion.div {...rise(0)} className="text-center">
             <h1 className="text-head">Masuk ke dasbor</h1>
-            <p className="mt-4">Akun dibuat oleh admin Diskominfo Kota Bandar Lampung.</p>
+            <p className="mt-4 text-muted">Pantau tiga titik CCTV Kota Bandar Lampung secara langsung.</p>
           </motion.div>
 
           {reason ? (
-            <p role="status" className="mt-6 bg-surface px-4 py-3">
+            <p role="status" className="mt-8 border-l-4 border-ink bg-surface px-4 py-3">
               {reason === "expired"
                 ? "Sesi Anda sudah berakhir. Silakan masuk kembali."
                 : "Sesi Anda tidak berlaku lagi. Silakan masuk kembali."}
             </p>
           ) : null}
 
-          {DEMO_MODE ? (
-            <p className="mt-6 bg-surface-2 px-4 py-3">
-              Mode demo: masuk sebagai <strong className="font-medium">admin</strong> atau{" "}
-              <strong className="font-medium">operator</strong>, kata sandi <strong className="font-medium">citysight</strong>.
-            </p>
-          ) : null}
+          <motion.form {...rise(1)} className="mt-8 flex flex-col gap-5 bg-surface p-6 lg:p-8" onSubmit={submit} noValidate>
+            {DEMO_MODE ? (
+              <p className="m-0 bg-surface-2 px-4 py-3 text-small">
+                Mode demo: masuk sebagai <strong className="font-medium">admin</strong> atau{" "}
+                <strong className="font-medium">operator</strong>, kata sandi <strong className="font-medium">citysight</strong>.
+              </p>
+            ) : null}
 
-          <motion.form {...rise(2)} className="mt-8 flex flex-col gap-6" onSubmit={submit} noValidate>
             <TextField
               label="Nama pengguna atau email"
               name="username"
               autoComplete="username"
+              className="bg-ground"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus={!username}
@@ -106,17 +108,20 @@ export function LoginPage() {
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
+                className="bg-ground"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus={Boolean(username)}
               />
-              <button type="button" className="btn-text mt-1 -ml-2" onClick={() => setShowPassword((v) => !v)}>
-                {showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-              </button>
+              <div className="mt-1 flex justify-end">
+                <button type="button" className="btn-text -mr-2 text-small" aria-pressed={showPassword} onClick={() => setShowPassword((v) => !v)}>
+                  {showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                </button>
+              </div>
             </div>
 
             {error ? (
-              <p role="alert" className="bg-deep px-4 py-3 text-deep-ink">
+              <p role="alert" className="m-0 bg-deep px-4 py-3 text-deep-ink">
                 {error}
               </p>
             ) : null}
@@ -124,6 +129,7 @@ export function LoginPage() {
             <button type="submit" className="btn btn-primary siger-cut w-full" disabled={submitting}>
               {submitting ? "Memeriksa…" : "Masuk"}
             </button>
+            <p className="m-0 text-center text-small text-muted">Akun dibuat oleh admin Diskominfo Kota Bandar Lampung.</p>
           </motion.form>
         </div>
 
@@ -132,23 +138,33 @@ export function LoginPage() {
         </Link>
       </main>
 
-      {/* The landing page's Siger, holding the city, as the second half of the screen. */}
-      <aside aria-hidden="true" className="hidden flex-col items-center justify-center gap-12 bg-field p-12 text-field-ink lg:flex">
-        <motion.div
-          className="w-full max-w-[560px]"
-          initial={{ y: "14%", opacity: 0 }}
-          animate={{ y: "0%", opacity: 1 }}
-          transition={{ duration: 1.3, ease: EASE, delay: 0.15 }}
-        >
-          <SigerPhoto src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg" width={1920} height={1080} className="!bg-deep" />
-        </motion.div>
-        <ul className="m-0 flex list-none flex-col items-center gap-1 p-0 text-center">
-          {CAMERA_NAMES.map((name, i) => (
-            <motion.li key={name} className="text-lead tracking-[-0.03em]" {...rise(1 + i)}>
-              {name}
-            </motion.li>
-          ))}
-        </ul>
+      {/* The city itself, in its own colours, with the three monitored points over it. */}
+      <aside aria-hidden="true" className="relative hidden overflow-hidden bg-deep text-deep-ink lg:block">
+        <motion.img
+          src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg"
+          alt=""
+          width={1920}
+          height={1080}
+          className="absolute inset-0 h-full w-full object-cover"
+          initial={{ scale: 1.08 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 2.4, ease: EASE }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-deep/90 via-deep/25 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-10 xl:p-14">
+          <motion.p {...rise(1)} className="m-0 max-w-[18ch] text-head">
+            Jalan kota, terhitung.
+          </motion.p>
+          <ul className="m-0 mt-8 flex list-none flex-wrap gap-2 p-0">
+            {CAMERA_NAMES.map((name, i) => (
+              <motion.li key={name} {...rise(2 + i)} className="flex items-center gap-2 bg-ground/15 px-3 py-1.5 backdrop-blur-sm">
+                <span className="size-2 rounded-full bg-[#4caf50]" />
+                {name}
+              </motion.li>
+            ))}
+          </ul>
+          <p className="mt-6 text-small opacity-80">Bandar Lampung dari Bukit Randu · Diskominfo Kota Bandar Lampung</p>
+        </div>
       </aside>
     </div>
   );

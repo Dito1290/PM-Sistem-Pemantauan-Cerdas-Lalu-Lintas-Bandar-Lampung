@@ -23,6 +23,8 @@ type LiveBoardProps = {
   totalLabel: string;
   /** Extra lines under the clock: connection, last frame, last hour. */
   aside?: ReactNode;
+  /** Shown at the foot of the right column in place of the Siger photo, e.g. the camera's live picture. */
+  media?: ReactNode;
 };
 
 /*
@@ -30,7 +32,7 @@ type LiveBoardProps = {
  * version of the landing hero: the live figure on the left, the WIB clock and
  * the Siger holding the city on the right.
  */
-export function LiveBoard({ title, subtitle, counts, totalLabel, aside }: LiveBoardProps) {
+export function LiveBoard({ title, subtitle, counts, totalLabel, aside, media }: LiveBoardProps) {
   const now = useNow();
 
   return (
@@ -66,15 +68,21 @@ export function LiveBoard({ title, subtitle, counts, totalLabel, aside }: LiveBo
             {aside ? <div className="mt-6 flex flex-col gap-1">{aside}</div> : null}
           </motion.div>
 
-          <motion.div
-            className="mt-auto hidden w-full max-w-[560px] lg:block"
-            initial={{ y: "18%", opacity: 0 }}
-            animate={{ y: "0%", opacity: 1 }}
-            transition={{ duration: 1.2, ease: EASE, delay: 0.2 }}
-            aria-hidden="true"
-          >
-            <SigerPhoto src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg" width={1920} height={1080} className="!bg-deep" />
-          </motion.div>
+          {media ? (
+            <motion.div className="mt-auto w-full" {...rise(2)}>
+              {media}
+            </motion.div>
+          ) : (
+            <motion.div
+              className="mt-auto hidden w-full max-w-[560px] lg:block"
+              initial={{ y: "18%", opacity: 0 }}
+              animate={{ y: "0%", opacity: 1 }}
+              transition={{ duration: 1.2, ease: EASE, delay: 0.2 }}
+              aria-hidden="true"
+            >
+              <SigerPhoto src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg" width={1920} height={1080} />
+            </motion.div>
+          )}
         </aside>
       </div>
     </section>

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, type AnomalyQuery } from "@/lib/api";
 import { wibDay } from "@/lib/format";
 
 /** One place for every query key, so a mutation knows what to refresh. */
@@ -10,6 +10,7 @@ export const keys = {
   hourly: (id: number) => ["hourly", id] as const,
   daily: (id: number) => ["daily", id] as const,
   detections: (id: number) => ["detections", id] as const,
+  anomalies: ["anomalies"] as const,
 };
 
 const MINUTE = 60_000;
@@ -56,6 +57,10 @@ export const useDetections = (id: number) =>
     enabled: isCameraId(id),
     refetchInterval: 10_000,
   });
+
+/** Anomaly indications; the live feed also refreshes them the moment one starts, ends or is reviewed. */
+export const useAnomalies = (query: AnomalyQuery) =>
+  useQuery({ queryKey: [...keys.anomalies, query], queryFn: () => api.anomalies(query), refetchInterval: 30_000 });
 
 /** After a camera changes, refresh everything that lists or describes cameras. */
 export function useRefreshCameras() {

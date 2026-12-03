@@ -108,6 +108,35 @@ export type DailyStat = {
   hours_with_data: number;
 };
 
+export type AnomalyType = "high_density" | "camera_offline" | "stopped_vehicle" | "people_on_road";
+
+export type Verdict = "true" | "false";
+
+/** An indication for the operator, not a certain event (GET /api/anomalies, docs/API_ANOMALI.md). */
+export type Anomaly = {
+  id: number;
+  camera_id: number;
+  camera_name: string | null;
+  type: AnomalyType;
+  status: "active" | "ended";
+  started_at: string;
+  ended_at: string | null;
+  message: string;
+  details: Record<string, unknown> | null;
+  photo_url: string | null;
+  review: { verdict: Verdict; note: string | null; by: string; at: string } | null;
+};
+
+/** Payload of each `anomaly` event on the live feed. */
+export type AnomalyEvent = Anomaly & { change: "started" | "ended" | "reviewed" };
+
+export type AnomalyQuery = {
+  status?: "active" | "ended";
+  review?: "pending" | Verdict;
+  type?: AnomalyType;
+  camera_id?: number;
+};
+
 export type FieldError = { field: string | null; message: string };
 
 export type StreamConnection = "connecting" | "open" | "reconnecting" | "closed";
@@ -115,6 +144,7 @@ export type StreamConnection = "connecting" | "open" | "reconnecting" | "closed"
 export type StreamHandlers = {
   onEvent: (event: DetectionEvent) => void;
   onConnection: (state: StreamConnection) => void;
+  onAnomaly?: (event: AnomalyEvent) => void;
 };
 
 /** Everything the screens need from the server. Implemented by the real client and the demo. */
@@ -131,6 +161,10 @@ export type Api = {
   hourly(id: number, from: Date, to: Date): Promise<HourlyStat[]>;
   daily(id: number, from: string, to: string): Promise<DailyStat[]>;
   detections(id: number, perPage: number): Promise<Detection[]>;
+  anomalies(query: AnomalyQuery): Promise<Anomaly[]>;
+  reviewAnomaly(id: number, verdict: Verdict, note: string | null): Promise<Anomaly>;
+  /** The JPEG taken when the indication started; needs the login header, so it comes back as a Blob. */
+  anomalyPhoto(id: number): Promise<Blob>;
   /** Opens the live feed; returns a function that closes it. */
   openDetectionStream(token: string, handlers: StreamHandlers): () => void;
 };
