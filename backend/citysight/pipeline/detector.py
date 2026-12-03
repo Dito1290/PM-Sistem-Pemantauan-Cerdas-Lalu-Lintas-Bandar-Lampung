@@ -95,15 +95,17 @@ class VehicleDetector:
                  imgsz: int = 640, device: str | None = None, agnostic_nms: bool = True,
                  person_label: str | None = None):
         self.model = model
-        self.class_map = resolve_class_ids(model.names, class_names)
+        # Read once: for exported models (OpenVINO) every .names access builds a new backend.
+        names = model.names
+        self.class_map = resolve_class_ids(names, class_names)
         self.confidence = confidence
         self.iou = iou
         self.imgsz = imgsz
         self.device = device
         self.agnostic_nms = agnostic_nms
-        self.person_id = self._person_id(model.names, person_label)
+        self.person_id = self._person_id(names, person_label)
         # With people on, bicycles are detected too so that cyclists count as riders.
-        bicycle_id = self._person_id(model.names, BICYCLE) if self.person_id is not None else None
+        bicycle_id = self._person_id(names, BICYCLE) if self.person_id is not None else None
         self.helper_ids = {i: c for i, c in ((self.person_id, PERSON), (bicycle_id, BICYCLE)) if i is not None}
         log.info("Detector ready; class map %s, helper labels %s, conf=%.2f iou=%.2f",
                  self.class_map, self.helper_ids, confidence, iou)
@@ -176,6 +178,7 @@ class VehicleDetector:
 
 _override: VehicleDetector | None = None
 _local = threading.local()
+_load_lock = threading.Lock()
 
 
 def load_model(path: str) -> Any:
@@ -206,17 +209,24 @@ def get_detector(config) -> VehicleDetector:
         return _override
     detector = getattr(_local, "detector", None)
     if detector is None:
-        model = load_model(config["YOLO_MODEL_PATH"])
-        detector = VehicleDetector(
-            model,
-            config["YOLO_CLASS_NAMES"],
-            confidence=config["YOLO_CONFIDENCE"],
-            iou=config["YOLO_IOU"],
-            imgsz=config["YOLO_IMGSZ"],
-            device=config["YOLO_DEVICE"],
-            agnostic_nms=config["YOLO_AGNOSTIC_NMS"],
-            person_label=config.get("YOLO_PERSON_CLASS") or None,
-        )
+        # One thread at a time: three threads compiling OpenVINO models at once hung the
+        # worker on EC2 (all threads idle, queue growing). The warm-up inference is inside
+        # the lock because the backend is built on the first predict().
+        with _load_lock:
+            model = load_model(config["YOLO_MODEL_PATH"])
+            detector = VehicleDetector(
+                model,
+                config["YOLO_CLASS_NAMES"],
+                confidence=config["YOLO_CONFIDENCE"],
+                iou=config["YOLO_IOU"],
+                imgsz=config["YOLO_IMGSZ"],
+                device=config["YOLO_DEVICE"],
+                agnostic_nms=config["YOLO_AGNOSTIC_NMS"],
+                person_label=config.get("YOLO_PERSON_CLASS") or None,
+            )
+            import numpy as np
+
+            detector.detect_with_boxes(np.zeros((64, 64, 3), np.uint8))
         _local.detector = detector
     return detector
 

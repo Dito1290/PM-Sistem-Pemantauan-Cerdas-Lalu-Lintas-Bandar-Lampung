@@ -213,6 +213,32 @@ def test_each_thread_gets_its_own_model(app, monkeypatch):
     assert len(loads) == 3 and len({id(d) for d in seen}) == 3
 
 
+def test_threads_load_models_one_at_a_time(app, monkeypatch):
+    """Concurrent OpenVINO loads hung the worker; loading plus warm-up is serialized."""
+    import threading
+    import time
+
+    from citysight.pipeline import detector as detector_mod
+
+    active, peak = [0], [0]
+
+    class SlowYolo(FakeYolo):
+        def predict(self, frame, **kwargs):
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+            time.sleep(0.05)
+            active[0] -= 1
+            return super().predict(frame, **kwargs)
+
+    monkeypatch.setattr(detector_mod, "load_model", lambda path: SlowYolo())
+    threads = [threading.Thread(target=detector_mod.get_detector, args=(app.config,)) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert peak[0] == 1
+
+
 # --- one stored row per DETECTION_SAVE_INTERVAL_SECONDS --------------------------
 
 def _save_every(monkeypatch, seconds):
