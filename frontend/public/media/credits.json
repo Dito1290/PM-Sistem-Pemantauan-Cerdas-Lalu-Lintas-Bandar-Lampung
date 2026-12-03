@@ -1,29 +1,5 @@
 [
  {
-  "file": "media/skyline-of-bandar-lampung-from-bukit-randu.jpg",
-  "media": "image",
-  "ref": "openverse:ed2f68b9-f528-4ee8-b376-65546b49b29a",
-  "title": "Skyline of Bandar Lampung from Bukit Randu Hotel, 29 December 2019 (1)",
-  "creator": "Firzafp",
-  "creatorUrl": "https://commons.wikimedia.org/wiki/User:Firzafp",
-  "date": null,
-  "license": "CC BY-SA 4.0",
-  "licenseCode": "by-sa",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-  "creditRequired": true,
-  "page": "https://commons.wikimedia.org/w/index.php?curid=89654418",
-  "via": "Wikimedia Commons",
-  "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Skyline_of_Bandar_Lampung_from_Bukit_Randu_Hotel%2C_29_December_2019_%281%29.jpg/1920px-Skyline_of_Bandar_Lampung_from_Bukit_Randu_Hotel%2C_29_December_2019_%281%29.jpg",
-  "width": 1920,
-  "height": 1080,
-  "bytes": 702482,
-  "credit": "\"Skyline of Bandar Lampung from Bukit Randu Hotel, 29 December 2019 (1)\" by Firzafp, CC BY-SA 4.0, via Wikimedia Commons",
-  "notes": [
-   "Share-alike: an altered version (recoloured, combined with other pictures) must be shared under the same licence."
-  ],
-  "saved": "2026-10-27T07:08:01.954Z"
- },
- {
   "file": "media/jalan-pangeran-antasari-bandar-lampung-lp-29.jpg",
   "media": "image",
   "ref": "openverse:b8153596-e348-4866-a896-98c5afe0a989",
@@ -70,5 +46,95 @@
   "credit": "\"Ground Level View of Jalan Teknika Selatan\" by Joaquim Baeta, CC BY 4.0, via Wikimedia Commons",
   "notes": [],
   "saved": "2026-10-27T07:10:27.025Z"
+ },
+ {
+  "file": "media/jalan-raden-intan-bandar-lampung.jpg",
+  "media": "image",
+  "title": "Jalan Raden Intan - Bandar Lampung, LP (1)",
+  "creator": "Firzafp",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "creditRequired": true,
+  "page": "https://commons.wikimedia.org/wiki/File:Jalan_Raden_Intan_-_Bandar_Lampung,_LP_(1).jpg",
+  "via": "Wikimedia Commons",
+  "width": 1920,
+  "height": 1080,
+  "credit": "\"Jalan Raden Intan - Bandar Lampung, LP (1)\" by Firzafp, CC BY-SA 4.0, via Wikimedia Commons",
+  "notes": [
+   "Cropped to 16:9 and resized to 1920x1080; the crop is shared under the same licence."
+  ],
+  "saved": "2026-12-03"
+ },
+ {
+  "file": "media/jalan-pangeran-antasari-bandar-lampung-2.jpg",
+  "media": "image",
+  "title": "Jalan Pangeran Antasari - Bandar Lampung, LP (29 December 2019) (2)",
+  "creator": "Firzafp",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "creditRequired": true,
+  "page": "https://commons.wikimedia.org/wiki/File:Jalan_Pangeran_Antasari_-_Bandar_Lampung,_LP_(29_December_2019)_(2).jpg",
+  "via": "Wikimedia Commons",
+  "width": 1920,
+  "height": 1080,
+  "credit": "\"Jalan Pangeran Antasari - Bandar Lampung, LP (29 December 2019) (2)\" by Firzafp, CC BY-SA 4.0, via Wikimedia Commons",
+  "notes": [
+   "Cropped to 16:9 and resized to 1920x1080; the crop is shared under the same licence."
+  ],
+  "saved": "2026-12-03"
+ },
+ {
+  "file": "media/bundaran-tugu-adipura-bandar-lampung.jpg",
+  "media": "image",
+  "title": "Bundaran Tugu Adipura Bandar Lampung",
+  "creator": "Sakurai Midori",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "creditRequired": true,
+  "page": "https://commons.wikimedia.org/wiki/File:Bundaran_Tugu_Adipura_Bandar_Lampung.JPG",
+  "via": "Wikimedia Commons",
+  "width": 1920,
+  "height": 1080,
+  "credit": "\"Bundaran Tugu Adipura Bandar Lampung\" by Sakurai Midori, CC BY-SA 3.0, via Wikimedia Commons",
+  "notes": [
+   "Cropped to 16:9 and resized to 1920x1080; the crop is shared under the same licence."
+  ],
+  "saved": "2026-12-03"
+ },
+ {
+  "file": "media/bandar-lampung-teluk.jpg",
+  "media": "image",
+  "title": "Bandar Lampung",
+  "creator": "22Kartika",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "creditRequired": true,
+  "page": "https://commons.wikimedia.org/wiki/File:Bandar_Lampung.JPG",
+  "via": "Wikimedia Commons",
+  "width": 2400,
+  "height": 1440,
+  "credit": "\"Bandar Lampung\" by 22Kartika, CC BY-SA 3.0, via Wikimedia Commons",
+  "notes": [
+   "Cropped and resized; the crop is shared under the same licence."
+  ],
+  "saved": "2026-12-03"
+ },
+ {
+  "file": "media/bandar-lampung-senja-portrait.jpg",
+  "media": "image",
+  "title": "Portrait view of Bandar Lampung, Lampung (29 December 2019)",
+  "creator": "Firzafp",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "creditRequired": true,
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_view_of_Bandar_Lampung,_Lampung_(29_December_2019).jpg",
+  "via": "Wikimedia Commons",
+  "width": 1440,
+  "height": 2560,
+  "credit": "\"Portrait view of Bandar Lampung, Lampung (29 December 2019)\" by Firzafp, CC BY-SA 4.0, via Wikimedia Commons",
+  "notes": [
+   "Cropped and resized; the crop is shared under the same licence."
+  ],
+  "saved": "2026-12-03"
  }
 ]

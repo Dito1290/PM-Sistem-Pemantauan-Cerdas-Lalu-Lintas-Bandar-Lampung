@@ -1,3 +1,4 @@
+import { demoFrame } from "../demoMedia";
 import { ApiError, currentToken, notifyUnauthorized } from "./client";
 import type {
   Aggregate,
@@ -151,7 +152,6 @@ function validate(input: Partial<CameraInput>, ownId?: number) {
 }
 
 // Anomalies: a few seeded indications, and a new one now and then on the live feed.
-const DEMO_PHOTO = "/media/ground-level-view-of-jalan-teknika-selatan-poster.jpg";
 const ANOMALY_TEXT: Record<AnomalyType, (camera: string) => string> = {
   high_density: (c) => `Kepadatan tidak wajar di ${c}: 3 menit berturut-turut jauh di atas kebiasaan jam ini.`,
   camera_offline: (c) => `Kamera ${c} tidak mengirim gambar selama 5 menit.`,
@@ -343,11 +343,14 @@ export const demoApi: Api = {
       });
     });
   },
-  async anomalyPhoto() {
+  async anomalyPhoto(path) {
     await wait();
     requireSession();
-    return (await fetch(DEMO_PHOTO)).blob();
+    const found = anomalies.find((a) => a.photo_url === path);
+    if (!found) throw new ApiError(404, "not_found", "Foto anomali tidak tersedia.");
+    return (await fetch(demoFrame(found.camera_id))).blob();
   },
+
 
   openDetectionStream(_token, { onEvent, onConnection, onAnomaly }) {
     anomalyListener = onAnomaly ?? null;

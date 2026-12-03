@@ -141,10 +141,10 @@ export function LoginPage() {
       {/* The city itself, in its own colours, with the three monitored points over it. */}
       <aside aria-hidden="true" className="relative hidden overflow-hidden bg-deep text-deep-ink lg:block">
         <motion.img
-          src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg"
+          src="/media/bandar-lampung-senja-portrait.jpg"
           alt=""
-          width={1920}
-          height={1080}
+          width={1440}
+          height={2560}
           className="absolute inset-0 h-full w-full object-cover"
           initial={{ scale: 1.08 }}
           animate={{ scale: 1 }}
@@ -163,7 +163,7 @@ export function LoginPage() {
               </motion.li>
             ))}
           </ul>
-          <p className="mt-6 text-small opacity-80">Bandar Lampung dari Bukit Randu · Diskominfo Kota Bandar Lampung</p>
+          <p className="mt-6 text-small opacity-80">Bandar Lampung saat senja · Foto: Firzafp, CC BY-SA 4.0</p>
         </div>
       </aside>
     </div>

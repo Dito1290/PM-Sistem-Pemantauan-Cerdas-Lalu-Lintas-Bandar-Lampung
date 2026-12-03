@@ -57,7 +57,7 @@ export function Hero() {
             animate={{ y: "0%", opacity: 1 }}
             transition={{ duration: 1.3, ease: EASE, delay: 0.15 }}
           >
-            <SigerPhoto src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg" width={1920} height={1080} />
+            <SigerPhoto src="/media/bandar-lampung-teluk.jpg" width={2400} height={1440} />
           </motion.div>
         </motion.div>
       </div>

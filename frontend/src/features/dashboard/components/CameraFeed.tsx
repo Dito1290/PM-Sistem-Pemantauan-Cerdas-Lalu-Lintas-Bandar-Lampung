@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEMO_MODE } from "@/lib/api";
-
-// Demo mode has no detector, so one sample street frame stands in for every camera.
-const DEMO_FRAME = "/media/ground-level-view-of-jalan-teknika-selatan-poster.jpg";
+import { demoFrame } from "@/lib/demoMedia";
 
 type CameraFeedProps = {
   cameraId: number;
@@ -19,7 +17,7 @@ type CameraFeedProps = {
 export function CameraFeed({ cameraId, name, active, className = "" }: CameraFeedProps) {
   const [broken, setBroken] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const src = !active ? null : DEMO_MODE ? DEMO_FRAME : `/api/public/cameras/${cameraId}/stream.mjpg`;
+  const src = !active ? null : DEMO_MODE ? demoFrame(cameraId) : `/api/public/cameras/${cameraId}/stream.mjpg`;
 
   useEffect(() => setBroken(false), [src]);
 

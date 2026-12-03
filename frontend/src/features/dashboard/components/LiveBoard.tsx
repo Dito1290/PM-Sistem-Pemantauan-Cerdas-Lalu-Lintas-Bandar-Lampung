@@ -80,7 +80,7 @@ export function LiveBoard({ title, subtitle, counts, totalLabel, aside, media }:
               transition={{ duration: 1.2, ease: EASE, delay: 0.2 }}
               aria-hidden="true"
             >
-              <SigerPhoto src="/media/skyline-of-bandar-lampung-from-bukit-randu.jpg" width={1920} height={1080} />
+              <SigerPhoto src="/media/bandar-lampung-teluk.jpg" width={2400} height={1440} />
             </motion.div>
           )}
         </aside>
