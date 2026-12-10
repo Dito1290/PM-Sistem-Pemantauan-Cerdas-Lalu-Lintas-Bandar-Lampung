@@ -87,6 +87,9 @@ class Config:
     # Largest gap between predicted and detected position, in box sizes.
     TRACK_MAX_DISTANCE = _float("TRACK_MAX_DISTANCE", 1.5)
     TRACK_MAX_DISTANCE_NEW = _float("TRACK_MAX_DISTANCE_NEW", 2.5)  # vehicle seen once: velocity unknown
+    # Counting lines (zones file "lines", pipeline/line_counter.py): how long a vehicle must
+    # stay on the new side before its crossing counts (2 frames at 5 fps, 1 at 3 fps).
+    LINE_HYSTERESIS_SECONDS = _float("LINE_HYSTERESIS_SECONDS", 0.35)
     FRAME_QUEUE_MAX = _int("FRAME_QUEUE_MAX", 10)
     FRAME_MAX_AGE_SECONDS = _float("FRAME_MAX_AGE_SECONDS", 5.0)
     JPEG_QUALITY = _int("JPEG_QUALITY", 80)
@@ -254,6 +257,8 @@ def validate_config(config: dict) -> None:
     if min(config["TRACK_BUFFER_SECONDS"], config["TRACK_RESET_SECONDS"],
            config["TRACK_MAX_DISTANCE"], config["TRACK_MAX_DISTANCE_NEW"]) <= 0:
         raise RuntimeError("TRACK_BUFFER_SECONDS, TRACK_RESET_SECONDS and TRACK_MAX_DISTANCE* must be > 0.")
+    if config["LINE_HYSTERESIS_SECONDS"] < 0:
+        raise RuntimeError("LINE_HYSTERESIS_SECONDS must be >= 0.")
     if config["SERIBU_CAPTURE_MODE"] not in ("browser", "hls"):
         raise RuntimeError("SERIBU_CAPTURE_MODE must be 'browser' or 'hls'.")
     if config["SERIBU_CAPTURE_MODE"] == "hls" and not config["SERIBU_API_KEY"]:

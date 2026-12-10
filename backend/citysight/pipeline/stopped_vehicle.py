@@ -225,6 +225,12 @@ class Zones:
         self._zones: dict[int, list[list[float]]] = {}
         self._disabled: dict[int, set[str]] = {}
         self._hours: dict[int, dict[str, list[tuple[int, int]]]] = {}
+        self._lines: dict[int, list[dict]] = {}
+
+    def lines(self, camera_id: int) -> list[dict]:
+        """Counting lines of this camera (pipeline/line_counter.py), read with the zones."""
+        self.get(camera_id)
+        return self._lines.get(camera_id, [])
 
     def disabled(self, camera_id: int, local_time=None) -> set[str]:
         """Checks switched off for this camera, always or at ``local_time`` (a datetime.time
@@ -243,16 +249,17 @@ class Zones:
         try:
             mtime = os.path.getmtime(self.path)
         except OSError:
-            self._zones, self._disabled, self._hours, self._mtime = {}, {}, {}, None
+            self._zones, self._disabled, self._hours, self._lines, self._mtime = {}, {}, {}, {}, None
             return None
         if mtime != self._mtime:
             self._mtime = mtime
             try:
                 with open(self.path, encoding="utf-8") as f:
                     raw = json.load(f)
-                zones, disabled, hours = {}, {}, {}
+                zones, disabled, hours, lines = {}, {}, {}, {}
                 for k, v in raw.items():
                     if isinstance(v, dict):
+                        lines[int(k)] = [_parse_line(line) for line in v.get("lines", [])]
                         disabled[int(k)] = set(v.get("disabled", []))
                         hours[int(k)] = {check: [_parse_span(s) for s in spans]
                                          for check, spans in v.get("disabled_hours", {}).items()}
@@ -261,12 +268,19 @@ class Zones:
                              for polygon in as_areas(v) if len(polygon) >= 3]
                     if areas:
                         zones[int(k)] = areas
-                self._zones, self._disabled, self._hours = zones, disabled, hours
+                self._zones, self._disabled, self._hours, self._lines = zones, disabled, hours, lines
                 log.info("Loaded road zones for camera(s) %s from %s", sorted(self._zones), self.path)
-            except (OSError, ValueError, TypeError) as exc:
+            except (OSError, ValueError, TypeError, KeyError) as exc:
                 log.error("Cannot read road zones %s: %s", self.path, exc)
-                self._zones = {}
+                self._zones, self._lines = {}, {}
         return self._zones.get(camera_id)
+
+
+def _parse_line(raw: dict) -> dict:
+    if raw["in_direction"] not in ("left", "right"):
+        raise ValueError(f"line {raw.get('id')}: in_direction must be 'left' or 'right'")
+    return {"id": str(raw["id"]), "p1": [float(v) for v in raw["p1"]], "p2": [float(v) for v in raw["p2"]],
+            "in_direction": raw["in_direction"]}
 
 
 def _parse_span(text_: str) -> tuple[int, int]:

@@ -430,3 +430,42 @@ Catatan: selisih total bisa menyembunyikan kesalahan yang saling menutupi (lebih
 **Usulan, belum dikerjakan:** `stopped_vehicle` dapat memakai `track_id` sebagai pengganti pencocokan IoU dengan kotak awal, dan `people_on_road` dapat memakai ID orang untuk syarat "bertahan di satu titik".
 
 **Deteksi orang dimatikan sementara** (saran dosen: fokus ke kendaraan dulu). `YOLO_PERSON_CLASS` dikosongkan di `config.py`, sehingga `people_on_road` tidak berjalan dan YOLO hanya mendeteksi mobil, motor, bus, dan truk. Hitungan kendaraan tidak berubah (bagian 11). Untuk menyalakannya lagi, kembalikan `os.getenv("YOLO_PERSON_CLASS", "person")` di `config.py`.
+
+## 17. Garis hitung IN/OUT, tahap 2 dari hitungan volume (2026-12-10, percobaan)
+
+Setiap kamera kini bisa punya satu atau beberapa garis hitung di file zona (`ANOMALY_ZONES_FILE`, bawaan `backend/zones.json`):
+
+    {"<id kamera>": {"areas": [...], "lines": [
+        {"id": "ke_kota", "p1": [x, y], "p2": [x, y], "in_direction": "left"}]}}
+
+Koordinat relatif 0..1. `in_direction` adalah sisi garis, dilihat dari `p1` ke `p2`, yang dituju kendaraan "IN" (`left` atau `right`). Arah sebaliknya dihitung "OUT". Garis digambar dengan `python scripts/atur_zona.py --kamera <id> --garis`: klik ujung awal, ujung akhir, lalu satu klik di sisi tujuan IN, kemudian ketik nama garis.
+
+**Aturan hitung** (`pipeline/line_counter.py`). Satu kendaraan (satu `track_id`, bagian 16) dihitung pada satu garis bila:
+
+1. titik acuannya, yaitu tengah bawah kotak (tempat roda menyentuh jalan, sama dengan zona), pindah ke sisi lain garis. Sisi ditentukan dari tanda perkalian silang;
+2. langkah dari posisi terakhir di sisi lama ke posisi pertama di sisi baru memotong segmen garis itu sendiri, bukan lewat di luar ujungnya;
+3. ia bertahan di sisi baru sekitar `LINE_HYSTERESIS_SECONDS` (0,35 detik). Waktu ini diubah ke jumlah frame dari laju kamera yang terukur: 2 frame pada 5 fps, 1 frame pada 3 fps. Kotak yang bergoyang tepat di atas garis tidak terhitung;
+4. ia belum pernah dihitung di garis itu (sekali per `track_id` per garis).
+
+Waktu lintasan adalah waktu frame pertama di sisi baru. Kategori adalah label yang paling sering dimiliki kendaraan itu sampai saat melintas (pikap kadang terbaca `car`, kadang `truck`), dan confidence adalah rata-ratanya. Kendaraan yang sudah dilupakan pelacak juga dilupakan di sini.
+
+Mula-mula hysteresis dibuat dalam jumlah frame tetap. Pada klip uji, 2 frame bekerja baik di 5 fps, tetapi di 3 fps hitungan turun 22%, karena kendaraan cepat di tepi gambar sudah keluar sebelum 2 frame (0,67 detik) di sisi baru. Karena itu hysteresis diatur dalam detik.
+
+**Tampilan.** Garis (magenta), panah ke sisi IN, dan jumlah IN/OUT per jenis kendaraan untuk setiap garis digambar di stream MJPEG dashboard, misalnya `kanan IN 29: 18 motor, 10 mobil, 1 bus`. Jumlah ini dihitung sejak worker menyala, dan ikut dikirim di event SSE `detection` sebagai `line_counts` (`{"<garis>": {"in": {"<jenis>": n}, "out": {...}}}`). Zona jalan kuning tidak lagi digambar di tampilan, karena hanya dipakai pengecekan anomali dan menutupi jalan yang ingin dilihat. Zonanya tetap ada di file zona dan tetap dipakai. Lintasan untuk sementara hanya dicatat di log worker. Penyimpanan ke basis data (`vehicle_crossings`) dibuat di tahap 3.
+
+**Hasil uji** (klip 40 detik dari 3 kamera, bagian 16). Garis sementara: kamera 1 dua garis melintang di 50% tinggi gambar (satu per arah), kamera 2 satu garis melintang jalan bawah, kamera 3 satu garis tegak di depan tugu. Acuannya YOLO26m@960 yang dilacak pada 25 fps dengan aturan garis yang sama, sebanyak 82 lintasan. Setiap lintasan uji dicocokkan dengan lintasan acuan pada garis dan arah yang sama, dengan selisih waktu paling lama 1 detik.
+
+| Pelacak, model | 5 fps | 3 fps |
+|---|---|---|
+| Jarak, YOLO26s@512 (setara EC2) | 84 (+2%), tertangkap 75 (91%), salah 9 | 84 (+2%), tertangkap 72 (88%), salah 12 |
+| Jarak, YOLO26m@960 | 88 (+7%), tertangkap 82 (100%), salah 6 | 87 (+6%), tertangkap 82 (100%), salah 5 |
+| ByteTrack, YOLO26s@512 | 30 (-63%), tertangkap 30 (37%), salah 0 | 26 (-68%), tertangkap 26 (32%), salah 0 |
+
+"Salah" adalah lintasan yang tidak ada di acuan. Sebagian bisa jadi benar, karena acuan sendiri (ByteTrack) melewatkan beberapa kendaraan. Dengan YOLO26s, total hitungan hanya berbeda 2%, tetapi sekitar 10% lintasan terlewat dan sekitar 10% lainnya berlebih. Kesalahan yang saling menutupi seperti ini hanya terlihat bila lintasan dicocokkan satu per satu, sehingga validasi tahap 4 harus mencatat per kendaraan, bukan hanya total.
+
+Batasan:
+
+1. Acuan masih hasil model. Angka resmi didapat dari hitungan manual pada video dengan garis yang sama (tahap 4).
+2. Posisi garis di atas hanya untuk uji. Posisi final per kamera diputuskan bersama dosen.
+3. Kamera Seribu Wajah adalah PTZ. Bila kamera berputar atau zoom, garis tidak lagi berada di tempat yang sama di jalan, dan hitungan salah sampai garis digambar ulang. Kamera 3 sudah pernah berubah sudut (acara HMI, Desember 2026). Pendeteksi perubahan sudut kamera belum dibuat.
+4. Jumlah IN/OUT di tampilan kembali ke nol saat worker dinyalakan ulang. Ini baru diperbaiki setelah lintasan disimpan ke basis data (tahap 3).

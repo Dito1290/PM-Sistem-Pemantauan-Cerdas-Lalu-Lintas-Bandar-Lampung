@@ -15,7 +15,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models import Camera, Detection
 from ..pipeline import live_frame
-from ..pipeline.stopped_vehicle import as_areas, zones_from
+from ..pipeline.stopped_vehicle import zones_from
 from ..redis_client import get_redis
 from ..responses import ok
 from ..services.serializers import detection_to_dict
@@ -73,48 +73,61 @@ _BOX_COLORS = {
 }
 
 
-# Same yellow the ML engineer's zone-drawing tool uses (scripts/atur_zona.py).
-_ZONE_FILL = (0, 200, 255)
-_ZONE_OUTLINE = (0, 220, 255)
-
-
-def _draw_zone(image, camera_id: int) -> None:
-    import cv2
-    import numpy as np
-
-    zone = zones_from(current_app.config["ANOMALY_ZONES_FILE"]).get(camera_id)
-    if not zone:
-        return
-    height, width = image.shape[:2]
-    for polygon in as_areas(zone):
-        pts = np.array([[round(x * width), round(y * height)] for x, y in polygon], np.int32)
-        overlay = image.copy()
-        cv2.fillPoly(overlay, [pts], _ZONE_FILL)
-        cv2.addWeighted(overlay, 0.25, image, 0.75, 0, image)
-        cv2.polylines(image, [pts], True, _ZONE_OUTLINE, 2, cv2.LINE_AA)
-
-
-def _draw_label(image, text: str, x: int, y: int, color) -> None:
-    """Black text on a tag in the box colour, above the box's top-left corner."""
+def _draw_label(image, text: str, x: int, y: int, color, size: float = 1.0) -> int:
+    """Black text on a tag in ``color`` just above (x, y). Returns the tag's top edge."""
     import cv2
 
-    scale = max(0.5, image.shape[1] / 1600)
+    scale = max(0.45, image.shape[1] / 1600) * size
     (w, h), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
     top = max(0, y - h - base - 4)
+    x = max(0, min(x, image.shape[1] - w - 6))  # keep the whole tag inside the picture
     cv2.rectangle(image, (x, top), (x + w + 6, top + h + base + 4), color, -1)
     cv2.putText(image, text, (x + 3, top + h + 2), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 2, cv2.LINE_AA)
+    return top
 
 
-def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int) -> bytes:
-    """Draw the road zone (if set) and the boxes already counted (``live_frame``
-    stores them) onto the image, same visual language as the ML engineer's tools."""
+_LINE_COLOR = (255, 0, 255)  # magenta: stands out from the box colours
+_CATEGORY_NAMES = {"motorcycle": "motor", "car": "mobil", "bus": "bus", "truck": "truk"}
+
+
+def _count_text(line_id: str, direction: str, per_category: dict[str, int]) -> str:
+    """'kanan IN 36: 20 motor, 14 mobil, 2 truk' (categories with no vehicle are left out)."""
+    parts = [f"{per_category[c]} {name}" for c, name in _CATEGORY_NAMES.items() if per_category.get(c)]
+    text = f"{line_id} {direction.upper()} {sum(per_category.values())}"
+    return f"{text}: {', '.join(parts)}" if parts else text
+
+
+def draw_lines(image, lines: list[dict], totals: dict | None = None) -> None:
+    """Counting lines, an arrow towards the IN side, and the IN/OUT counts per vehicle
+    category of each line (two tags above the line's start)."""
+    import cv2
+
+    height, width = image.shape[:2]
+    for line in lines:
+        (x1, y1), (x2, y2) = [(round(x * width), round(y * height)) for x, y in (line["p1"], line["p2"])]
+        cv2.line(image, (x1, y1), (x2, y2), _LINE_COLOR, 3, cv2.LINE_AA)
+        dx, dy = x2 - x1, y2 - y1
+        norm = max(1.0, (dx * dx + dy * dy) ** 0.5)
+        nx, ny = (-dy / norm, dx / norm) if line["in_direction"] == "right" else (dy / norm, -dx / norm)
+        mx, my = (x1 + x2) // 2, (y1 + y2) // 2
+        cv2.arrowedLine(image, (mx, my), (round(mx + nx * 45), round(my + ny * 45)), _LINE_COLOR, 3,
+                        cv2.LINE_AA, tipLength=0.35)
+        count = (totals or {}).get(line["id"], {})
+        top = _draw_label(image, _count_text(line["id"], "out", count.get("out", {})), x1, y1, _LINE_COLOR, 0.85)
+        _draw_label(image, _count_text(line["id"], "in", count.get("in", {})), x1, top, _LINE_COLOR, 0.85)
+
+
+def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int, line_counts: dict | None = None) -> bytes:
+    """Draw the counting lines (if set) and the boxes already counted (``live_frame``
+    stores them) onto the image. The road zone is not drawn: it only matters to the
+    anomaly checks and covered the road the viewer wants to see."""
     import cv2
     import numpy as np
 
     image = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return jpeg
-    _draw_zone(image, camera_id)
+    draw_lines(image, zones_from(current_app.config["ANOMALY_ZONES_FILE"]).lines(camera_id), line_counts)
     height, width = image.shape[:2]
     for b in boxes:
         x1, y1, x2, y2 = b["box"]
@@ -134,8 +147,9 @@ def frame(camera_id: int):
     if live is None:
         raise ApiError("Belum ada gambar terbaru dari kamera ini.", status=404, code="no_frame")
     meta, jpeg = live
-    return Response(_draw_boxes(jpeg, meta.get("boxes") or [], camera_id), mimetype="image/jpeg",
-                     headers={"Cache-Control": "no-store"})
+    return Response(_draw_boxes(jpeg, meta.get("boxes") or [], camera_id, meta.get("line_counts")),
+                    mimetype="image/jpeg",
+                    headers={"Cache-Control": "no-store"})
 
 
 # One live stream pushes frames over a single connection, so the browser swaps
@@ -162,7 +176,7 @@ def stream(camera_id: int):
                 stamp = meta.get("frame_at") or meta.get("timestamp")
                 if stamp != last_sent:  # only push when a new frame arrived
                     last_sent = stamp
-                    img = _draw_boxes(jpeg, meta.get("boxes") or [], camera_id)
+                    img = _draw_boxes(jpeg, meta.get("boxes") or [], camera_id, meta.get("line_counts"))
                     yield (boundary + b"Content-Type: image/jpeg\r\n"
                            + f"Content-Length: {len(img)}\r\n\r\n".encode()
                            + img + b"\r\n")

@@ -16,7 +16,7 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from ..extensions import db
-from ..pipeline import camera_state, frame_queue, live_frame, people_on_road, stopped_vehicle, tracking
+from ..pipeline import camera_state, frame_queue, line_counter, live_frame, people_on_road, stopped_vehicle, tracking
 from ..pipeline.detector import ModelConfigError, ModelUnavailable, get_detector
 from ..redis_client import get_redis
 from ..services import anomaly_service
@@ -65,6 +65,7 @@ def detect_latest_frame(camera_id: int) -> dict | None:
             return None
         image = decode_jpeg(frame.jpeg)
         counts, boxes = get_detector(config).detect_with_boxes(image)
+        line_counts = None
         if tracker is not None:
             with tracker.lock:
                 tracked = tracker.update(frame.captured_at, boxes)
@@ -72,10 +73,13 @@ def detect_latest_frame(camera_id: int) -> dict | None:
                 camera_state.touch(client, camera_id, frames_stale=1)
                 return None
             boxes = tracked
+            line_counts = _count_lines(config, camera_id, frame.captured_at, boxes)
         captured_at = datetime.fromtimestamp(frame.captured_at, tz=timezone.utc)
         save_interval = config["DETECTION_SAVE_INTERVAL_SECONDS"]
         if not _claim_save_slot(client, camera_id, frame.captured_at, save_interval):
             event = _live_event(camera_id, captured_at, counts)
+            if line_counts:
+                event["line_counts"] = line_counts
             live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config), frame.captured_at)
             publish_detection(client, event)
             _check_stopped(config, camera_id, captured_at, boxes, frame.jpeg)
@@ -88,6 +92,8 @@ def detect_latest_frame(camera_id: int) -> dict | None:
         if detection is None:  # same frame already stored (retry)
             return None
         event = {**detection_to_dict(detection), "stored": True}
+        if line_counts:
+            event["line_counts"] = line_counts
         live_frame.publish(client, camera_id, frame.jpeg, event, boxes, _live_ttl(config), frame.captured_at)
         publish_detection(client, event)
         _check_density(camera_id, detection, frame.jpeg)
@@ -167,6 +173,26 @@ def _live_event(camera_id: int, captured_at: datetime, counts) -> dict:
         "total_vehicle": counts.total,
         "stored": False,
     }
+
+
+def _count_lines(config, camera_id: int, t: float, boxes: list[dict]) -> dict | None:
+    """Feed the tracked boxes to the camera's counting lines. Returns the IN/OUT counts per
+    line and vehicle category since the worker started (for the live view), or None without lines.
+    Crossings are only logged until they are stored (stage 3)."""
+    try:
+        lines = stopped_vehicle.zones_from(config["ANOMALY_ZONES_FILE"]).lines(camera_id)
+        if not lines:
+            return None
+        counter = line_counter.counter_for(config, camera_id)
+        with counter.lock:
+            for c in counter.update(t, boxes, lines):
+                log.info("Camera %s: %s %s line %s (track %s, %s)", camera_id, c["category"],
+                         c["direction"], c["line_id"], c["track_id"], c["confidence"])
+            return {line: {d: dict(c) for d, c in per_direction.items()}
+                    for line, per_direction in counter.totals.items()}
+    except Exception:  # noqa: BLE001 - counting must never stop detection
+        log.exception("Camera %s: line counting failed", camera_id)
+        return None
 
 
 def _check_density(camera_id: int, detection, jpeg: bytes) -> None:

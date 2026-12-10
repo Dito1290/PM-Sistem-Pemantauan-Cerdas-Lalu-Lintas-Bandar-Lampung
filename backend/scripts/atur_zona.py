@@ -20,6 +20,18 @@ Di jendela:
     c           kosongkan titik
     Enter       simpan dan tutup
     Esc         tutup tanpa menyimpan
+
+Garis hitung volume (--garis), disimpan di kunci "lines" kamera itu:
+    python scripts\\atur_zona.py --kamera 1 --garis
+    klik 1      ujung awal garis
+    klik 2      ujung akhir garis
+    klik 3      di sisi yang dituju kendaraan "IN" (misalnya arah ke pusat kota),
+                lalu ketik nama garis (tanpa spasi, misalnya ke_kota)
+    klik kanan  batalkan titik terakhir, atau hapus garis terakhir
+    c           hapus semua garis kamera ini
+    Enter       simpan dan tutup;  Esc  tutup tanpa menyimpan
+Letakkan garis melintang jalan, di bagian yang kendaraannya tampak cukup besar dan
+tidak saling menutupi; hindari ujung jalan yang jauh dan tepi bawah gambar.
 """
 from __future__ import annotations
 
@@ -71,6 +83,7 @@ def main() -> None:
     p.add_argument("--video")
     p.add_argument("--detik", type=float, default=5.0)
     p.add_argument("--file", help="file zona (bawaan ANOMALY_ZONES_FILE dari .env atau zones.json)")
+    p.add_argument("--garis", action="store_true", help="gambar garis hitung volume, bukan zona")
     a = p.parse_args()
 
     from dotenv import load_dotenv
@@ -82,6 +95,9 @@ def main() -> None:
         with open(path, encoding="utf-8") as f:
             zona = json.load(f)
     gambar = ambil_gambar(a)
+    if a.garis:
+        atur_garis(a, zona, path, gambar)
+        return
     h, w = gambar.shape[:2]
     lama = zona.get(str(a.kamera), [])
     if isinstance(lama, dict):  # {"areas": [...], "disabled": [...]}: keep the settings
@@ -157,6 +173,95 @@ def main() -> None:
         json.dump(zona, f, indent=2, ensure_ascii=False)
     print(f"Zona kamera {a.kamera} ({len(titik)} titik) tersimpan di {os.path.abspath(path)}. "
           "Worker membacanya ulang otomatis.")
+
+
+def atur_garis(a, zona: dict, path: str, gambar: np.ndarray) -> None:
+    import tkinter as tk
+    from tkinter import simpledialog
+
+    from PIL import Image, ImageTk
+
+    from citysight.api.public import draw_lines
+    from citysight.pipeline.line_counter import side
+    from citysight.pipeline.stopped_vehicle import as_areas
+
+    h, w = gambar.shape[:2]
+    entri = zona.get(str(a.kamera))
+    entri = dict(entri) if isinstance(entri, dict) else ({"areas": entri} if entri else {})
+    garis = list(entri.get("lines", []))
+    titik: list[tuple[float, float]] = []  # relatif 0..1, maksimal 2 sebelum klik sisi IN
+
+    root = tk.Tk()
+    root.title(f"Garis hitung kamera {a.kamera}  |  klik: awal, akhir, sisi IN  |  kanan: batal, "
+               "c: hapus semua, Enter: simpan, Esc: batal")
+    kanvas = tk.Label(root)
+    kanvas.pack()
+    hasil = {"simpan": False}
+
+    def gambar_ulang():
+        layar = gambar.copy()
+        for polygon in as_areas(entri.get("areas", [])):
+            pts = np.array([[x * w, y * h] for x, y in polygon], np.int32)
+            cv2.polylines(layar, [pts], True, (0, 220, 255), 1, cv2.LINE_AA)
+        draw_lines(layar, garis)
+        for x, y in titik:
+            cv2.circle(layar, (round(x * w), round(y * h)), 6, (255, 0, 255), -1)
+        if len(titik) == 2:
+            cv2.line(layar, *[(round(x * w), round(y * h)) for x, y in titik], (255, 0, 255), 2, cv2.LINE_AA)
+        foto = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(layar, cv2.COLOR_BGR2RGB)))
+        kanvas.configure(image=foto)
+        kanvas.foto = foto
+
+    def klik_kiri(e):
+        titik.append((e.x / w, e.y / h))
+        if len(titik) == 3:
+            p1, p2, sisi = titik
+            if side(p1, p2, sisi) == 0:
+                titik.pop()
+                return
+            nama = simpledialog.askstring("Nama garis", "Nama garis (tanpa spasi):",
+                                          initialvalue=f"garis{len(garis) + 1}", parent=root)
+            titik.clear()
+            if nama:
+                garis[:] = [g for g in garis if g["id"] != nama.strip()]
+                garis.append({"id": nama.strip(), "p1": [round(v, 4) for v in p1],
+                              "p2": [round(v, 4) for v in p2],
+                              "in_direction": "right" if side(p1, p2, sisi) > 0 else "left"})
+        gambar_ulang()
+
+    def klik_kanan(_e):
+        if titik:
+            titik.pop()
+        elif garis:
+            garis.pop()
+        gambar_ulang()
+
+    def kosongkan(_e):
+        titik.clear()
+        garis.clear()
+        gambar_ulang()
+
+    def simpan(_e):
+        hasil["simpan"] = True
+        root.destroy()
+
+    kanvas.bind("<Button-1>", klik_kiri)
+    kanvas.bind("<Button-3>", klik_kanan)
+    root.bind("c", kosongkan)
+    root.bind("<Return>", simpan)
+    root.bind("<Escape>", lambda _e: root.destroy())
+    gambar_ulang()
+    root.mainloop()
+
+    if not hasil["simpan"]:
+        print("Tidak disimpan.")
+        return
+    entri["lines"] = garis
+    zona[str(a.kamera)] = entri
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(zona, f, indent=2, ensure_ascii=False)
+    print(f"{len(garis)} garis hitung kamera {a.kamera} tersimpan di {os.path.abspath(path)}. "
+          "Worker membacanya ulang otomatis; hitungan mulai dari nol untuk garis baru.")
 
 
 if __name__ == "__main__":
