@@ -80,6 +80,13 @@ class Config:
     # live view still shows every captured frame with the latest boxes (CPU-only servers,
     # docs/DECISIONS.md section 14).
     DETECTION_INTERVAL_SECONDS = _float("DETECTION_INTERVAL_SECONDS", 0)
+    # Vehicle IDs per camera (pipeline/tracking.py, docs/DECISIONS.md section 16).
+    TRACKING_ENABLED = _bool("TRACKING_ENABLED", True)
+    TRACK_BUFFER_SECONDS = _float("TRACK_BUFFER_SECONDS", 2.0)  # keep a lost vehicle's ID this long
+    TRACK_RESET_SECONDS = _float("TRACK_RESET_SECONDS", 10.0)  # no frame this long = new IDs
+    # Largest gap between predicted and detected position, in box sizes.
+    TRACK_MAX_DISTANCE = _float("TRACK_MAX_DISTANCE", 1.5)
+    TRACK_MAX_DISTANCE_NEW = _float("TRACK_MAX_DISTANCE_NEW", 2.5)  # vehicle seen once: velocity unknown
     FRAME_QUEUE_MAX = _int("FRAME_QUEUE_MAX", 10)
     FRAME_MAX_AGE_SECONDS = _float("FRAME_MAX_AGE_SECONDS", 5.0)
     JPEG_QUALITY = _int("JPEG_QUALITY", 80)
@@ -122,9 +129,10 @@ class Config:
     # Class-agnostic NMS: overlapping boxes (IoU > YOLO_IOU) count as one
     # object even if labelled car and truck, per proposal Bab 5.2.1 d.
     YOLO_AGNOSTIC_NMS = _bool("YOLO_AGNOSTIC_NMS", True)
-    # People are detected too (never counted as vehicles) for the people_on_road
-    # indication. Empty = vehicles only, exactly as before.
-    YOLO_PERSON_CLASS = os.getenv("YOLO_PERSON_CLASS", "person")
+    # People detection (people_on_road indication) is switched off for now on the
+    # advisor's advice: focus on vehicles first. Kept off even if .env sets it.
+    # To switch it back on: os.getenv("YOLO_PERSON_CLASS", "person").
+    YOLO_PERSON_CLASS = ""
     # Maps our categories to the label names in model.names. Override when a
     # custom model uses different names (e.g. {"motorcycle": "motor"}).
     YOLO_CLASS_NAMES = json.loads(
@@ -202,6 +210,7 @@ class TestingConfig(Config):
     TELEGRAM_BOT_TOKEN = ""
     TELEGRAM_CHAT_ID = ""
     DETECTION_SAVE_INTERVAL_SECONDS = 0  # existing tests expect one row per frame
+    TRACKING_ENABLED = False  # existing tests compare boxes; tracking tests switch it on
     ANOMALY_ZONES_FILE = ""  # no zones unless a test sets a file
     ANOMALY_PHOTO_DIR = ""  # no photos unless a test sets a folder
 
@@ -242,6 +251,9 @@ def validate_config(config: dict) -> None:
         raise RuntimeError("DETECTION_SAVE_INTERVAL_SECONDS must be >= 0.")
     if config["DETECTION_INTERVAL_SECONDS"] < 0:
         raise RuntimeError("DETECTION_INTERVAL_SECONDS must be >= 0.")
+    if min(config["TRACK_BUFFER_SECONDS"], config["TRACK_RESET_SECONDS"],
+           config["TRACK_MAX_DISTANCE"], config["TRACK_MAX_DISTANCE_NEW"]) <= 0:
+        raise RuntimeError("TRACK_BUFFER_SECONDS, TRACK_RESET_SECONDS and TRACK_MAX_DISTANCE* must be > 0.")
     if config["SERIBU_CAPTURE_MODE"] not in ("browser", "hls"):
         raise RuntimeError("SERIBU_CAPTURE_MODE must be 'browser' or 'hls'.")
     if config["SERIBU_CAPTURE_MODE"] == "hls" and not config["SERIBU_API_KEY"]:

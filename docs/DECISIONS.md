@@ -372,3 +372,61 @@ pemutar), plus `-reconnect`. Sesi didaur ulang tiap `SERIBU_SESSION_MAX_SECONDS`
 ulang, `grab()` melaporkan putus dan StreamReader membuka ulang dengan token baru. Untuk
 soak test cepat tanpa menunggu berjam-jam: set `SERIBU_SESSION_MAX_SECONDS=60` sebelum
 menjalankan proses, lalu amati siklus re-autentikasi di log.
+
+## 16. Pelacakan kendaraan per kamera, tahap 1 dari hitungan volume (2026-12-10, percobaan)
+
+Dosen menilai hitungan sekarang (satu gambar per menit, bagian 9) bukan volume: mobil yang terlihat lebih dari 2 menit terhitung dua kali, dan kendaraan yang lewat di antara dua gambar tidak terhitung. Rencana perbaikannya ada 5 tahap: pelacakan (ID per kendaraan), garis hitung IN/OUT, tabel `vehicle_crossings`, validasi 100 gambar, dan fine-tuning malam. Bagian ini berisi tahap 1.
+
+**Yang dibuat** (`pipeline/tracking.py`):
+
+1. **Pelacak berbasis jarak, bukan ByteTrack.** Spesifikasi awal menyebut ByteTrack, tetapi hasil ukur di bawah menunjukkan ByteTrack hanya memberi ID ke sekitar separuh kendaraan pada laju deteksi produksi (target 5 fps per kamera; EC2 sekarang sekitar 3 fps). Cara kerja pelacak jarak pada setiap frame:
+   - Posisi setiap kendaraan ditebak dari posisi terakhir ditambah kecepatan dikali selang waktu. Kecepatan dihitung dari posisi selama 1 detik terakhir.
+   - Jarak tebakan ke setiap kotak baru diukur dalam satuan ukuran kotak (1 = selebar kotak ke samping atau setinggi kotak ke atas/bawah), sehingga kendaraan dekat dan jauh dinilai sama.
+   - Pasangan ditolak bila jaraknya lebih dari `TRACK_MAX_DISTANCE` (1,5; atau `TRACK_MAX_DISTANCE_NEW` 2,5 untuk kendaraan yang baru terlihat sekali dan belum punya kecepatan), atau bila tinggi kotaknya berubah lebih dari 2 kali.
+   - Pasangan terdekat dipasangkan lebih dulu. Kotak yang tersisa menjadi kendaraan baru, jadi **setiap kotak kendaraan langsung mendapat ID** di frame pertama ia terlihat.
+   - Kendaraan yang tidak terlihat selama `TRACK_BUFFER_SECONDS` (2 detik) dilupakan.
+
+   Posisi yang dipakai adalah titik bawah-tengah kotak (tempat roda), sama dengan titik untuk zona jalan dan garis hitung. Pelacak ini tidak butuh paket tambahan.
+2. **Satu pelacak per kamera, terpisah dari model YOLO.** Worker punya satu model per thread (bagian 9), dan frame satu kamera bisa jatuh ke thread mana saja. Karena itu pelacak disimpan dalam dict `camera_id -> CameraTracker` dengan kunci per kamera, lalu diberi kotak yang sudah dihasilkan YOLO.
+3. **Urutan frame.** Ingest hanya mengantre satu tugas deteksi per kamera (`claim_detection_slot`), sehingga frame satu kamera diproses berurutan. Frame yang waktu tangkapnya tidak lebih baru dari frame terakhir yang dilacak dibuang dan dicatat sebagai `frames_stale`. Pengecekan dilakukan sebelum YOLO (hemat CPU), lalu diulang di dalam kunci.
+4. **Reset.** Keadaan pelacak ada di memori worker, jadi hilang saat worker dinyalakan ulang. Kamera yang tidak mengirim frame selama `TRACK_RESET_SECONDS` (10 detik) mulai dari awal. Nomor ID tetap naik dan tidak dipakai ulang selama proses berjalan.
+5. **Tampilan.** Setiap kotak kendaraan di `camera:live:<id>` mendapat `track_id`, dan nomornya digambar di stream MJPEG dashboard serta `scripts/tonton_tugu.py`. `track_id` tidak dikirim lewat SSE `event: detection`: dashboard menampilkan gambar yang kotaknya digambar backend, dan mengirim semua kotak beberapa kali per detik ke setiap browser membebani jaringan tanpa dipakai. SSE untuk kendaraan yang melintas garis (`event: crossing`) dibuat di tahap 3.
+6. Orang dan sepeda tidak diberi ID. `stopped_vehicle` dan `people_on_road` belum diubah.
+
+Pengaturan baru di `.env`: `TRACKING_ENABLED`, `TRACK_BUFFER_SECONDS`, `TRACK_RESET_SECONDS`, `TRACK_MAX_DISTANCE`, `TRACK_MAX_DISTANCE_NEW`. Test: `tests/test_tracking.py`.
+
+**Cara mengukur.** Klip 40 detik dari 3 kamera (10 Desember, sekitar 13.50, siang) direkam lewat HLS pada 25 fps waktu video. Acuan dibuat dari YOLO26m@960 yang dilacak ByteTrack pada 25 fps; pada laju ini kotak bergeser sedikit antar-frame dan ID terlihat stabil saat diperiksa visual. "Kendaraan nyata" adalah track acuan yang terlihat minimal 1 detik, rata-rata conf minimal 0,5, dan tinggi kotak minimal 6% gambar, yaitu 115 kendaraan. Frame yang sama lalu dijarangkan ke laju lebih rendah dan dilacak ulang. Acuan ini berasal dari model, bukan label manual.
+
+**Hasil 1: ID per kendaraan.** Dua ukuran: *dapat ID* (kendaraan nyata yang pernah mendapat ID) dan *utuh* (kendaraan nyata yang hanya mendapat satu ID sepanjang terlihat).
+
+| Pelacak, model | 12,5 fps | 5 fps | 3,1 fps | 2,1 fps |
+|---|---|---|---|---|
+| ByteTrack, YOLO26m@960 | 98% / 80% | 61% / 43% | 56% / 37% | 50% / 34% |
+| ByteTrack, YOLO26s@512 (setara EC2) | 83% / 51% | 50% / 29% | 51% / 25% | 38% / 21% |
+| Jarak, YOLO26m@960 | | 100% / 51% | 99% / 53% | |
+| Jarak, YOLO26s@512 | | 97% / 36% | 96% / 41% | |
+
+Penyebab ByteTrack gagal: kamera Seribu Wajah dekat ke jalan, sehingga motor di latar depan bergeser kira-kira setengah lebar kotaknya setiap 0,1 detik. IoU kotak yang sama antara dua frame berjarak 0,2 detik sekitar 0. ByteTrack mencocokkan dengan IoU, dan track baru belum punya kecepatan, sehingga kendaraan dekat yang cepat tidak pernah terkonfirmasi. Variasi buffer 1-4 detik, match 0,9, atau kotak yang diperbesar sebelum dicocokkan (cara C-BIoU) tidak membantu.
+
+Kelemahan pelacak jarak: ID lebih sering pecah, dan sesekali tertukar ke kendaraan tetangga. Contoh di kamera 1: YOLO26s sesaat kehilangan mobil biru, lalu ID-nya pindah ke mobil putih kecil di belakangnya. Gerbang jarak yang lebih sempit, batas perubahan ukuran yang lebih ketat, atau syarat jenis kendaraan sama tidak mengurangi kejadian ini secara berarti. Penyebab utamanya adalah kotak YOLO26s yang hilang-muncul dan berubah ukuran antar-frame.
+
+**Hasil 2: hitungan garis sementara.** Yang menentukan validitas data adalah jumlah kendaraan yang melintas garis, bukan keutuhan ID. Sebagai uji awal, dipasang satu garis horizontal per kamera (kamera 1 di 45% tinggi gambar, kamera 2 dan 3 di 55%). Satu ID dihitung sekali saat titik bawah-tengahnya pindah sisi garis, tanpa hysteresis. Jumlah dari 3 kamera (acuan 71 kendaraan):
+
+| Pelacak, model | 5 fps | 3 fps |
+|---|---|---|
+| Jarak, YOLO26m@960 | 76 (+7%) | 67 (-6%) |
+| Jarak, YOLO26s@512 | 67 (-6%) | 59 (-17%) |
+| ByteTrack, YOLO26m@960 | 31 (-56%) | 28 (-61%) |
+| ByteTrack, YOLO26s@512 | 30 (-58%) | 24 (-66%) |
+
+Catatan: selisih total bisa menyembunyikan kesalahan yang saling menutupi (lebih di satu kendaraan, kurang di kendaraan lain). Garis ini belum ditempatkan dengan cermat (kamera 2 hanya 4 lintasan), dan acuannya juga hasil model. Angka resmi baru didapat dari hitungan manual di tahap 2 dan 4.
+
+**Kesimpulan sementara:**
+
+1. Pelacak jarak dipakai. ByteTrack tidak cocok untuk laju deteksi produksi.
+2. Pada 5 fps, selisih hitungan garis sekitar 6-7%. Pada 3 fps (EC2 sekarang) dengan YOLO26s, hitungan kurang sekitar 17%, jadi EC2 perlu mencapai 5 fps (misalnya YOLO hanya di pita sekitar garis).
+3. Dengan `YOLO_CONFIDENCE=0,25`, kotak yang samar dibuang sebelum sampai ke pelacak. Menurunkan conf khusus untuk pelacak belum diuji.
+
+**Usulan, belum dikerjakan:** `stopped_vehicle` dapat memakai `track_id` sebagai pengganti pencocokan IoU dengan kotak awal, dan `people_on_road` dapat memakai ID orang untuk syarat "bertahan di satu titik".
+
+**Deteksi orang dimatikan sementara** (saran dosen: fokus ke kendaraan dulu). `YOLO_PERSON_CLASS` dikosongkan di `config.py`, sehingga `people_on_road` tidak berjalan dan YOLO hanya mendeteksi mobil, motor, bus, dan truk. Hitungan kendaraan tidak berubah (bagian 11). Untuk menyalakannya lagi, kembalikan `os.getenv("YOLO_PERSON_CLASS", "person")` di `config.py`.

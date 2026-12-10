@@ -40,6 +40,8 @@ def capture_loop(cctv: int, camera_id: int, fps: float, detect_interval: float) 
 
     from citysight import create_app
     from citysight.pipeline.detector import get_detector
+    from citysight.api.public import _draw_label
+    from citysight.pipeline.tracking import make_tracker
     from citysight.pipeline.stream_reader import ReaderSettings, open_capture
 
     app = create_app()
@@ -49,6 +51,7 @@ def capture_loop(cctv: int, camera_id: int, fps: float, detect_interval: float) 
     # Tarik stream pada fps tampilan yang mulus; YOLO jalan lebih jarang (lihat di bawah).
     settings = replace(ReaderSettings.from_config(cfg), frame_interval=1.0 / fps)
     detector = get_detector(cfg)
+    tracker = make_tracker(cfg)
     url = f"https://seribuwajah.bandarlampungkota.go.id/list?cctv={cctv}"
 
     while not _stop.is_set():
@@ -80,6 +83,7 @@ def capture_loop(cctv: int, camera_id: int, fps: float, detect_interval: float) 
                 next_detect = now + detect_interval
                 try:
                     counts, boxes = detector.detect_with_boxes(frame)
+                    boxes = tracker.update(time.time(), boxes) or boxes
                 except Exception:  # noqa: BLE001 - jangan sampai mematikan tampilan
                     counts, boxes = None, []
             for b in boxes:
@@ -88,6 +92,8 @@ def capture_loop(cctv: int, camera_id: int, fps: float, detect_interval: float) 
                 p2 = (int(x2 * w), int(y2 * h))
                 color = _COLORS.get(b["category"], (200, 200, 200))
                 cv2.rectangle(frame, p1, p2, color, 2)
+                if "track_id" in b:
+                    _draw_label(frame, str(b["track_id"]), p1[0], p1[1], color)
             if counts is not None:
                 label = (f"mobil {counts.car}  motor {counts.motorcycle}  "
                          f"bus {counts.bus}  truk {counts.truck}  TOTAL {counts.total}")

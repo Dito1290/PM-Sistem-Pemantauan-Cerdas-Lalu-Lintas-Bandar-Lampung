@@ -94,6 +94,17 @@ def _draw_zone(image, camera_id: int) -> None:
         cv2.polylines(image, [pts], True, _ZONE_OUTLINE, 2, cv2.LINE_AA)
 
 
+def _draw_label(image, text: str, x: int, y: int, color) -> None:
+    """Black text on a tag in the box colour, above the box's top-left corner."""
+    import cv2
+
+    scale = max(0.5, image.shape[1] / 1600)
+    (w, h), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+    top = max(0, y - h - base - 4)
+    cv2.rectangle(image, (x, top), (x + w + 6, top + h + base + 4), color, -1)
+    cv2.putText(image, text, (x + 3, top + h + 2), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 2, cv2.LINE_AA)
+
+
 def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int) -> bytes:
     """Draw the road zone (if set) and the boxes already counted (``live_frame``
     stores them) onto the image, same visual language as the ML engineer's tools."""
@@ -110,6 +121,8 @@ def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int) -> bytes:
         color = _BOX_COLORS.get(b["category"], (255, 255, 255))
         cv2.rectangle(image, (int(x1 * width), int(y1 * height)), (int(x2 * width), int(y2 * height)),
                       color, 2)
+        if "track_id" in b:  # vehicle ID from the tracker (pipeline/tracking.py)
+            _draw_label(image, str(b["track_id"]), int(x1 * width), int(y1 * height), color)
     ok_, buffer = cv2.imencode(".jpg", image)
     return buffer.tobytes() if ok_ else jpeg
 

@@ -46,6 +46,9 @@ def _clean(app):
         ))
         db.session.commit()
         get_redis(app.config["REDIS_URL"]).flushdb()
+    # Every create_app() makes its Celery the current one; tests that build their own app
+    # (test_contract) would otherwise leave tasks running with that app's config.
+    app.extensions["celery"].set_current()
     set_detector(None)
     yield
     with app.app_context():

@@ -16,7 +16,7 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from ..extensions import db
-from ..pipeline import camera_state, frame_queue, live_frame, people_on_road, stopped_vehicle
+from ..pipeline import camera_state, frame_queue, live_frame, people_on_road, stopped_vehicle, tracking
 from ..pipeline.detector import ModelConfigError, ModelUnavailable, get_detector
 from ..redis_client import get_redis
 from ..services import anomaly_service
@@ -58,7 +58,20 @@ def detect_latest_frame(camera_id: int) -> dict | None:
             log.warning("Camera %s: dropped stale frame (%.1fs old)", camera_id, frame.age)
             return None
 
-        counts, boxes = get_detector(config).detect_with_boxes(decode_jpeg(frame.jpeg))
+        tracker = tracking.tracker_for(config, camera_id) if config["TRACKING_ENABLED"] else None
+        if tracker is not None and not tracker.accepts(frame.captured_at):
+            camera_state.touch(client, camera_id, frames_stale=1)
+            log.warning("Camera %s: dropped frame older than the last one tracked", camera_id)
+            return None
+        image = decode_jpeg(frame.jpeg)
+        counts, boxes = get_detector(config).detect_with_boxes(image)
+        if tracker is not None:
+            with tracker.lock:
+                tracked = tracker.update(frame.captured_at, boxes)
+            if tracked is None:  # another task tracked a newer frame meanwhile
+                camera_state.touch(client, camera_id, frames_stale=1)
+                return None
+            boxes = tracked
         captured_at = datetime.fromtimestamp(frame.captured_at, tz=timezone.utc)
         save_interval = config["DETECTION_SAVE_INTERVAL_SECONDS"]
         if not _claim_save_slot(client, camera_id, frame.captured_at, save_interval):
