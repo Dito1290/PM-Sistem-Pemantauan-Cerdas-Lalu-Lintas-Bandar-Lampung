@@ -469,3 +469,82 @@ Batasan:
 2. Posisi garis di atas hanya untuk uji. Posisi final per kamera diputuskan bersama dosen.
 3. Kamera Seribu Wajah adalah PTZ. Bila kamera berputar atau zoom, garis tidak lagi berada di tempat yang sama di jalan, dan hitungan salah sampai garis digambar ulang. Kamera 3 sudah pernah berubah sudut (acara HMI, Desember 2026). Pendeteksi perubahan sudut kamera belum dibuat.
 4. Jumlah IN/OUT di tampilan kembali ke nol saat worker dinyalakan ulang. Ini baru diperbaiki setelah lintasan disimpan ke basis data (tahap 3).
+
+## 18. Fine-tuning YOLO26s dengan dataset Roboflow (2026-12-17, percobaan)
+
+YOLO26s bawaan (COCO, model EC2) melewatkan sebagian besar motor di malam hari dan sering melabeli motor berlampu sebagai `car`. Hitungan manual untuk validasi (tahap 4) diperkirakan 1,5–2 jam untuk 6 garis, jadi model lebih dulu dilatih ulang dengan dataset publik. Fine-tuning ini menyimpang dari proposal (model COCO tanpa pelatihan ulang), sehingga perlu persetujuan dosen sebelum dipakai di server.
+
+**Data.** Lima dataset Roboflow (format YOLO26) digabung menjadi 4 kelas, yaitu `car`, `motorcycle`, `bus`, `truck`:
+
+| Dataset | Gambar | Catatan |
+|---|---|---|
+| Bandung Buah Batu CCTV Traffic v5 | 884 | CCTV Indonesia, siang dan malam |
+| Deteksi Kendaraan Indonesia v4 (Itenas) | 504 | |
+| Night 7 v1 | 1.702 | malam |
+| night traffic v2 | 61 | malam |
+| vehicle detection from cctv -night- v4 (Thammasat) | 444 | malam, truk dari dekat |
+
+- Label lokal dipetakan ke kelas kita, misalnya Mobil/van/angkot/ambulans menjadi `car`, Motor/motorbike menjadi `motorcycle`, Bis menjadi `bus`, dan Truk/pickup/heavy vehicle menjadi `truck`.
+- Label pejalan kaki, sepeda, lampu lalu lintas, dan trem dibuang.
+- 36 gambar Bandung dengan kotak "bunch of motorcycle" (satu kotak untuk banyak motor) dikeluarkan.
+- Hasilnya: latih 3.011 gambar, validasi 316, uji 232. Jumlah objek di data latih: car 5.668, motorcycle 7.656, bus 150, truck 547.
+- Tidak ada gambar Seribu Wajah di data latih.
+
+**Pelatihan** di RTX 3050 laptop, Ultralytics 8.4.191, mulai dari `yolo26s.pt` COCO, imgsz 640, batch 8. Skripnya ada di `deteksi_kendaraan\fine_tuning` milik tim AI, di luar repo: `gabung_roboflow.py`, `latih_lokal.py`, `bandingkan_seribuwajah.py`.
+
+1. **Semua lapisan dilatih** (60 epoch, AdamW otomatis lr 0,00125). Model ini melewatkan mobil yang jelas terlihat di Tugu Adipura, padahal model COCO menemukannya. Hitungan garis Tugu sisi_kanan turun dari 92 ke 52. Kemampuan COCO hilang sebagian, karena data latihnya jauh lebih kecil dan tidak punya sudut kamera seperti Tugu.
+2. **Backbone dibekukan** (`freeze=10`, AdamW lr0 0,0005). Pelatihan berhenti sendiri di epoch 31, dan bobot terbaik ada di epoch 21. Model inilah kandidatnya: `yolo26s_roboflow_freeze.pt` (sha256 `b84f93dc5149273a...`).
+
+**mAP@0,5 pada bagian uji gabungan** (232 gambar, imgsz 512):
+
+| Model | Total | car | motorcycle | bus | truck |
+|---|---|---|---|---|---|
+| YOLO26s COCO (EC2 sekarang) | 0,379 | 0,67 | 0,15 | 0,23 | 0,47 |
+| YOLO26m COCO | 0,395 | 0,67 | 0,15 | 0,24 | 0,52 |
+| Fine-tune semua lapisan | 0,681 | 0,88 | 0,81 | 0,64 | 0,40 |
+| **Fine-tune backbone dibekukan** | **0,729** | 0,89 | 0,79 | 0,64 | 0,61 |
+
+Hanya model yang dibekukan yang memenuhi AI-01 (minimal 0,70). Sebagian kenaikan motor bisa berasal dari model yang belajar cara pelabelan dataset ini, misalnya kotak motor ikut mencakup pengendara. Karena itu model juga diuji pada data Seribu Wajah.
+
+**Data Seribu Wajah yang tidak dilatih** (141 frame malam dan 3 video malam 5 menit pada 16 Desember 2026, imgsz 512, conf 0,25, pelacak jarak, garis bagian 17):
+
+| | COCO | Fine-tune dibekukan |
+|---|---|---|
+| Kotak di 141 frame | motor 36, mobil 406, bus 4, truk 6 | motor 228, mobil 272, truk 3 |
+| Kamera 1, garis kiri | 63 (6 motor) | 110 (64 motor) |
+| Kamera 1, garis kanan | 96 (10 motor) | 159 (67 motor) |
+| Kamera 2, masuk_unila | 25 (19 motor) | 58 (53 motor) |
+| Kamera 2, keluar_unila | 21 (12 motor) | 28 (21 motor) |
+| Kamera 3, sisi_kanan | 92 (0 motor) | 96 (45 motor) |
+| Kamera 3, sisi_kiri | 29 (2 motor) | 49 (33 motor) |
+
+Pemeriksaan visual pada frame dengan motor terbanyak:
+
+- Model COCO memberi kotak `car` pada banyak motor di kamera 1. Di Tugu, ia hampir tidak melihat motor, sedangkan model dibekukan menemukan 5–8 motor nyata per frame.
+- YOLO26m@960, yang sebelumnya menjadi acuan, juga melewatkan sebagian besar motor di Tugu (5 motor dari 123 lintasan). Jadi acuan itu tidak bisa dipakai untuk menilai motor.
+- Model dibekukan kembali mendeteksi mobil di Tugu seperti model COCO.
+
+Kesalahan yang masih terlihat:
+
+1. Satu motor kadang mendapat dua kotak (pengendara dan motor), sehingga bisa terhitung dua kali.
+2. Sesekali mobil terlabeli `motorcycle`.
+3. Mobil gelap tanpa lampu di Tugu kadang terlewat. Model COCO juga melewatkannya.
+
+**OpenVINO.** Model diekspor ke `models/yolo26s_freeze_512_openvino_model` (imgsz 512 statis, FP32, `.bin` sha256 `a40ad729e2ac6f36...`). Backend memuatnya tanpa perubahan kode, karena `resolve_class_ids` mencari kelas berdasarkan nama.
+
+Kecepatan di CPU laptop i5-12450HX lewat `VehicleDetector`, pada 141 frame 1280 px:
+
+| Model | Kecepatan |
+|---|---|
+| YOLO26s COCO PyTorch | 48,9 ms/gambar |
+| Fine-tune dibekukan, PyTorch | 49,7 ms/gambar |
+| Fine-tune dibekukan, OpenVINO | 50,4 ms/gambar |
+
+Beban di EC2 diperkirakan sama dengan model sekarang. Hasil OpenVINO dan PyTorch sama untuk 81,5% kotak (kelas sama, IoU ≥ 0,5). Sisanya berbeda karena OpenVINO statis memakai masukan 512×512, sedangkan PyTorch memakai 512×288 tanpa padding. Hal yang sama juga berlaku untuk model COCO OpenVINO yang sekarang dipakai di EC2.
+
+Batasan:
+
+1. Belum ada hitungan manusia di kamera kita, sehingga akurasi hitungan belum bisa diklaim. Yang terukur baru mAP pada data Roboflow dan perbandingan visual.
+2. Model hanya punya 4 kelas tanpa `person`, sehingga indikasi orang di badan jalan (bagian 11) tidak bisa dipakai dengan model ini. Bila `YOLO_PERSON_CLASS` diisi, worker hanya menulis peringatan.
+3. Data bus sedikit (150 objek latih), dan siang hari belum diuji.
+4. Pemasangan di EC2 menunggu persetujuan dosen. Caranya: salin folder model ke `backend/models/` di server, ubah `YOLO_MODEL_PATH`, lalu buat ulang container worker.
