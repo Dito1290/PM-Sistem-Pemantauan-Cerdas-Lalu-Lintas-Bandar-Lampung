@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { VehicleCounts } from "../data/cameras";
 
-const POLL_MS = 2_000;
+// Matches FRAME_INTERVAL_SECONDS (1 fps): polling faster only refetches the same frame.
+const POLL_MS = 1_000;
 
 export type PublicCamera = {
   id: number;
