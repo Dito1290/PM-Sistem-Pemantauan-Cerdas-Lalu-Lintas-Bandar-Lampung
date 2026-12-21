@@ -90,6 +90,20 @@ def test_detector_counts_vehicle_classes_only():
     assert kwargs["agnostic_nms"] is True
 
 
+def test_detector_drops_implausibly_large_vehicle_boxes():
+    # The fine-tuned model once boxed half of the Tugu view (52%) as one motorcycle.
+    model = FakeYolo([(3, 0.28, [0.01, 0.0, 0.99, 0.54]),   # 53% of the frame: dropped
+                      (5, 0.90, [0.20, 0.40, 0.70, 0.80]),   # big bus, 20%: kept
+                      (2, 0.80, [0.40, 0.50, 0.50, 0.60])])
+    counts, boxes = VehicleDetector(model, CLASS_NAMES, confidence=0.25, iou=0.5,
+                                    max_box_area=0.40).detect_with_boxes(None)
+    assert (counts.motorcycle, counts.bus, counts.car) == (0, 1, 1)
+    assert [b["category"] for b in boxes] == ["bus", "car"]
+    # 0 switches the limit off.
+    counts = VehicleDetector(model, CLASS_NAMES, confidence=0.25, iou=0.5).detect(None)
+    assert counts.motorcycle == 1
+
+
 def test_missing_weights_are_not_downloaded(tmp_path):
     with pytest.raises(ModelUnavailable, match="automatic download is disabled"):
         load_model(str(tmp_path / "yolo11n.pt"))

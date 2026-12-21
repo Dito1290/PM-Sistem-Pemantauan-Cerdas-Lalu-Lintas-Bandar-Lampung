@@ -132,6 +132,10 @@ class Config:
     # Class-agnostic NMS: overlapping boxes (IoU > YOLO_IOU) count as one
     # object even if labelled car and truck, per proposal Bab 5.2.1 d.
     YOLO_AGNOSTIC_NMS = _bool("YOLO_AGNOSTIC_NMS", True)
+    # Vehicle boxes covering more than this share of the frame are dropped (0 = off).
+    # The Roboflow fine-tune learned close-up photos and sometimes boxes half a CCTV view
+    # as one "motorcycle"; real vehicles on our cameras stay under ~21% (DECISIONS 18).
+    YOLO_MAX_BOX_AREA = _float("YOLO_MAX_BOX_AREA", 0.40)
     # People detection (people_on_road indication) is switched off for now on the
     # advisor's advice: focus on vehicles first. Kept off even if .env sets it.
     # To switch it back on: os.getenv("YOLO_PERSON_CLASS", "person").
@@ -244,6 +248,8 @@ def validate_config(config: dict) -> None:
             )
     if not 0 < config["YOLO_CONFIDENCE"] <= 1 or not 0 < config["YOLO_IOU"] <= 1:
         raise RuntimeError("YOLO_CONFIDENCE and YOLO_IOU must be in (0, 1].")
+    if not 0 <= config["YOLO_MAX_BOX_AREA"] <= 1:
+        raise RuntimeError("YOLO_MAX_BOX_AREA must be in [0, 1] (0 = off).")
     if not 10 <= config["BCRYPT_ROUNDS"] <= 15 and not config.get("TESTING"):
         raise RuntimeError("BCRYPT_ROUNDS must be between 10 and 15.")
     if config["FRAME_QUEUE_MAX"] < 1:

@@ -83,7 +83,15 @@ class Penghitung:
             self.review_path = out_path.replace(".manual.csv", ".koreksi.json")
             if os.path.exists(self.review_path):
                 with open(self.review_path, encoding="utf-8") as f:
-                    self.verdicts = {int(k): v for k, v in json.load(f)["keputusan"].items()}
+                    saved = json.load(f)
+                # Verdicts are keyed by suggestion index, so they only fit the exact list they
+                # were made on. A regenerated saran.csv would silently shift them.
+                if saved.get("kunci", self.keys()) != self.keys() \
+                        or saved.get("jumlah_saran") != len(self.suggestions):
+                    sys.exit(f"{os.path.basename(self.review_path)} dibuat untuk daftar saran yang lain "
+                             f"({saved.get('jumlah_saran')} saran, sekarang {len(self.suggestions)}). "
+                             "Pindahkan atau ganti nama file itu (dan manual.csv-nya bila perlu), lalu ulangi.")
+                self.verdicts = {int(k): v for k, v in saved["keputusan"].items()}
             self.source = suggestions_path
 
         self.flash = 0
@@ -99,6 +107,10 @@ class Penghitung:
         self.root.protocol("WM_DELETE_WINDOW", self.quit)
         self.seek(0)
         self.tick()
+
+    def keys(self) -> list[str]:
+        """Identity of the suggestion list, stored with the verdicts."""
+        return [f"{s['t']:.2f}:{s['dir']}:{s['cat']}" for s in self.suggestions]
 
     @property
     def now(self) -> float:
@@ -191,6 +203,7 @@ class Penghitung:
             tmp = self.review_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"saran": os.path.basename(self.source), "jumlah_saran": len(self.suggestions),
+                           "kunci": self.keys(),
                            "keputusan": {str(k): v for k, v in sorted(self.verdicts.items())}}, f, indent=1)
             os.replace(tmp, self.review_path)
 

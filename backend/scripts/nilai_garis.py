@@ -54,6 +54,7 @@ def detect_video(video: str, cfg, model_path: str, imgsz: int, every: float) -> 
     detector = VehicleDetector(
         load_model(model_path), cfg["YOLO_CLASS_NAMES"], confidence=cfg["YOLO_CONFIDENCE"],
         iou=cfg["YOLO_IOU"], imgsz=imgsz, device=cfg["YOLO_DEVICE"], agnostic_nms=cfg["YOLO_AGNOSTIC_NMS"],
+        max_box_area=cfg.get("YOLO_MAX_BOX_AREA", 0.0),
     )
     cap = cv2.VideoCapture(video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 10.0

@@ -93,8 +93,9 @@ def agnostic_nms(items: list[dict], iou: float) -> list[dict]:
 class VehicleDetector:
     def __init__(self, model: Any, class_names: dict[str, str], *, confidence: float, iou: float,
                  imgsz: int = 640, device: str | None = None, agnostic_nms: bool = True,
-                 person_label: str | None = None):
+                 person_label: str | None = None, max_box_area: float = 0.0):
         self.model = model
+        self.max_box_area = max_box_area  # share of the frame; 0 = no limit
         # Read once: for exported models (OpenVINO) every .names access builds a new backend.
         names = model.names
         self.class_map = resolve_class_ids(names, class_names)
@@ -165,6 +166,9 @@ class VehicleDetector:
                     if category not in HELPERS:
                         unplaced.append(category)
                     continue
+                if self.max_box_area and category not in HELPERS \
+                        and (xy[2] - xy[0]) * (xy[3] - xy[1]) > self.max_box_area:
+                    continue  # implausibly large for a vehicle on a CCTV view
                 item = {"category": category, "conf": round(float(score), 3),
                         "box": [round(float(v), 4) for v in xy]}
                 (people if category in HELPERS else vehicles).append(item)
@@ -223,6 +227,7 @@ def get_detector(config) -> VehicleDetector:
                 device=config["YOLO_DEVICE"],
                 agnostic_nms=config["YOLO_AGNOSTIC_NMS"],
                 person_label=config.get("YOLO_PERSON_CLASS") or None,
+                max_box_area=config.get("YOLO_MAX_BOX_AREA", 0.0),
             )
             import numpy as np
 
