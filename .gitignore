@@ -16,6 +16,8 @@ instance/
 
 # YOLO weights are distributed outside git (see backend/models/README.md)
 backend/models/*.pt
+# Exception: the team's own fine-tuned final model
+!backend/models/yolo26s_akhir.pt
 backend/models/*_openvino_model/
 
 # Celery Beat schedule state (created where `celery beat` runs)
