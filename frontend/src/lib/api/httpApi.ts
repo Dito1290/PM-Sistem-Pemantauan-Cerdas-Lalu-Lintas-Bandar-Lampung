@@ -1,5 +1,5 @@
 import { request, requestBlob, requestWithMeta } from "./client";
-import type { Anomaly, Api, Camera, DailyStat, Detection, DetectionEvent, HourlyStat, LoginResult, AnomalyEvent, PageMeta, ReviewSummaryRow, Summary, User } from "./types";
+import type { Anomaly, Api, Camera, DailyStat, Detection, DetectionEvent, HourlyStat, LoginResult, AnomalyEvent, PageMeta, ReviewSummaryRow, Summary, User, Volume } from "./types";
 
 /** The real backend, reached through the Vite proxy at /api (see vite.config.ts). */
 export const httpApi: Api = {
@@ -24,6 +24,10 @@ export const httpApi: Api = {
       query: { from: from.toISOString(), to: to.toISOString() },
     }),
   daily: (id, from, to) => request<DailyStat[]>(`/api/cameras/${id}/stats/daily`, { query: { from, to } }),
+  volume: (id, from, to) =>
+    request<Volume>(`/api/cameras/${id}/stats/volume`, {
+      query: { from: from.toISOString(), to: to.toISOString() },
+    }),
   detections: (id, perPage) =>
     request<Detection[]>(`/api/cameras/${id}/detections`, { query: { per_page: perPage, order: "desc" } }),
 

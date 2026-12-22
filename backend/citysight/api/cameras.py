@@ -10,11 +10,12 @@ from ..auth.decorators import roles_required
 from ..errors import ApiError
 from ..models import ROLE_ADMIN, ROLE_OPERATOR
 from ..pipeline import camera_state
+from ..pipeline.stopped_vehicle import zones_from
 from ..redis_client import get_redis
 from ..responses import ok
 from ..schemas import (CameraCreateIn, CameraListQuery, CameraUpdateIn, DailyQuery, DetectionQuery,
                        HourlyQuery, parse_body, parse_query)
-from ..services import camera_service, detection_service, stats_service
+from ..services import camera_service, detection_service, stats_service, traffic_service
 from ..services.serializers import camera_to_dict, detection_to_dict, hourly_to_dict
 from ..timeutil import isoformat
 
@@ -118,4 +119,18 @@ def daily(camera_id: int):
         "timezone": current_app.config["REPORT_TIMEZONE"],
         "count": len(rows),
         "count_semantics": "per_frame",
+    })
+
+
+@bp.get("/<int:camera_id>/stats/volume")
+@roles_required(*ANY_ROLE)
+def volume(camera_id: int):
+    """Vehicles that crossed the counting lines, per hour: each vehicle counts once per line."""
+    camera_service.get_camera(camera_id)
+    query = parse_query(HourlyQuery)
+    lines = zones_from(current_app.config["ANOMALY_ZONES_FILE"]).lines(camera_id)
+    return ok(traffic_service.hourly_volume(camera_id, query.from_, query.to, lines), meta={
+        "from": isoformat(query.from_),
+        "to": isoformat(query.to),
+        "count_semantics": "line_crossing",
     })

@@ -280,7 +280,7 @@ def _parse_line(raw: dict) -> dict:
     if raw["in_direction"] not in ("left", "right"):
         raise ValueError(f"line {raw.get('id')}: in_direction must be 'left' or 'right'")
     return {"id": str(raw["id"]), "p1": [float(v) for v in raw["p1"]], "p2": [float(v) for v in raw["p2"]],
-            "in_direction": raw["in_direction"]}
+            "in_direction": raw["in_direction"], **({"group": str(raw["group"])} if raw.get("group") else {})}
 
 
 def _parse_span(text_: str) -> tuple[int, int]:

@@ -15,6 +15,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models import Camera, Detection
 from ..pipeline import live_frame
+from ..pipeline.line_counter import display_name
 from ..pipeline.stopped_vehicle import zones_from
 from ..redis_client import get_redis
 from ..responses import ok
@@ -99,7 +100,7 @@ def _panel_rows(lines: list[dict], totals: dict | None) -> list[tuple[str, str, 
     """(name, IN total, OUT total, 'n motor  n mobil' of both directions) per line."""
     rows = []
     for line in lines:
-        name = line["id"].replace("_", " ").title()
+        name = display_name({"id": line["id"]})  # the line itself, not its group
         if totals is None:  # no counting here (scripts/atur_zona.py): names only
             rows.append((name, "", "", ""))
             continue

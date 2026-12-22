@@ -14,6 +14,7 @@ import type {
   HourlyStat,
   Summary,
   User,
+  Volume,
 } from "./types";
 
 /*
@@ -40,6 +41,12 @@ const MIX: Record<number, Mix> = {
   1: { car: 12, motorcycle: 34, bus: 2, truck: 2 },
   2: { car: 18, motorcycle: 41, bus: 1, truck: 3 },
   3: { car: 14, motorcycle: 38, bus: 1, truck: 2 },
+};
+// Line names as in the backend's zones file; the direction is the usual way of the road.
+const LINES: Record<number, [name: string, direction: "in" | "out"][]> = {
+  1: [["Kiri", "in"], ["Kanan", "out"]],
+  2: [["Masuk Unila", "in"], ["Keluar Unila", "out"]],
+  3: [["Sisi Kanan", "in"], ["Sisi Kiri", "out"]],
 };
 const DEFAULT_MIX: Mix = { car: 10, motorcycle: 26, bus: 1, truck: 2 };
 
@@ -291,6 +298,29 @@ export const demoApi: Api = {
       });
     }
     return rows;
+  },
+  async volume(id, from, to): Promise<Volume> {
+    await wait();
+    requireSession();
+    findCamera(id);
+    const lines = LINES[id] ?? [];
+    const volume: Volume = { lines: lines.map(([name]) => ({ name, line_ids: [name] })), hourly: [] };
+    for (let t = floorHour(from).getTime(); t <= Math.min(to.getTime(), Date.now()); t += 36e5) {
+      const elapsed = Math.min(1, (Date.now() - t) / 36e5);
+      lines.forEach(([line, direction], i) => {
+        const scale = trafficShare(wibHour(new Date(t))) * (0.85 + 0.3 * noise(id + i, t / 36e5)) * 22 * elapsed;
+        const mix = MIX[id] ?? DEFAULT_MIX;
+        const row = {
+          car: Math.round(mix.car * scale), motorcycle: Math.round(mix.motorcycle * scale),
+          bus: Math.round(mix.bus * scale), truck: Math.round(mix.truck * scale),
+        };
+        volume.hourly.push({
+          hour_bucket: new Date(t).toISOString(), line, direction, ...row,
+          total: row.car + row.motorcycle + row.bus + row.truck,
+        });
+      });
+    }
+    return volume;
   },
   async detections(id, perPage): Promise<Detection[]> {
     await wait();

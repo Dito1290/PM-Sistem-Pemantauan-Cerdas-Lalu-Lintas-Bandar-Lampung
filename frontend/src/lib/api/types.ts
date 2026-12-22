@@ -108,6 +108,20 @@ export type DailyStat = {
   hours_with_data: number;
 };
 
+/** GET /api/cameras/:id/stats/volume: vehicles that crossed a counting line, each counted once per line. */
+export type VolumeRow = {
+  hour_bucket: string;
+  line: string;
+  direction: "in" | "out";
+  car: number;
+  motorcycle: number;
+  bus: number;
+  truck: number;
+  total: number;
+};
+
+export type Volume = { lines: { name: string; line_ids: string[] }[]; hourly: VolumeRow[] };
+
 export type AnomalyType = "high_density" | "camera_offline" | "stopped_vehicle" | "people_on_road";
 
 export type Verdict = "true" | "false";
@@ -178,6 +192,7 @@ export type Api = {
   deleteCamera(id: number): Promise<void>;
   hourly(id: number, from: Date, to: Date): Promise<HourlyStat[]>;
   daily(id: number, from: string, to: string): Promise<DailyStat[]>;
+  volume(id: number, from: Date, to: Date): Promise<Volume>;
   detections(id: number, perPage: number): Promise<Detection[]>;
   anomalies(filter: AnomalyFilter): Promise<{ data: Anomaly[]; meta: PageMeta }>;
   reviewAnomaly(id: number, verdict: Verdict, note: string | null): Promise<Anomaly>;

@@ -19,7 +19,7 @@ from ..extensions import db
 from ..pipeline import camera_state, frame_queue, line_counter, live_frame, people_on_road, stopped_vehicle, tracking
 from ..pipeline.detector import ModelConfigError, ModelUnavailable, get_detector
 from ..redis_client import get_redis
-from ..services import anomaly_service
+from ..services import anomaly_service, traffic_service
 from ..services.detection_service import save_detection
 from ..services.realtime import publish_detection
 from ..services.serializers import detection_to_dict
@@ -176,23 +176,42 @@ def _live_event(camera_id: int, captured_at: datetime, counts) -> dict:
 
 
 def _count_lines(config, camera_id: int, t: float, boxes: list[dict]) -> dict | None:
-    """Feed the tracked boxes to the camera's counting lines. Returns the IN/OUT counts per
-    line and vehicle category since the worker started (for the live view), or None without lines.
-    Crossings are only logged until they are stored (stage 3)."""
+    """Feed the tracked boxes to the camera's counting lines and store the crossings. Returns
+    today's IN/OUT counts per line and vehicle category (for the live view), or None without lines."""
     try:
         lines = stopped_vehicle.zones_from(config["ANOMALY_ZONES_FILE"]).lines(camera_id)
         if not lines:
             return None
         counter = line_counter.counter_for(config, camera_id)
         with counter.lock:
-            for c in counter.update(t, boxes, lines):
+            day = traffic_service.local_midnight(t, config["REPORT_TIMEZONE"])
+            if counter.day != day:  # first frame of this worker or of a new day
+                counter.day, counter.totals = day, _stored_totals(camera_id, day)
+            crossings = counter.update(t, boxes, lines)
+            for c in crossings:
                 log.info("Camera %s: %s %s line %s (track %s, %s)", camera_id, c["category"],
                          c["direction"], c["line_id"], c["track_id"], c["confidence"])
-            return {line: {d: dict(c) for d, c in per_direction.items()}
-                    for line, per_direction in counter.totals.items()}
+            totals = {line: {d: dict(c) for d, c in per_direction.items()}
+                      for line, per_direction in counter.totals.items()}
     except Exception:  # noqa: BLE001 - counting must never stop detection
         log.exception("Camera %s: line counting failed", camera_id)
         return None
+    if crossings:
+        try:
+            traffic_service.save_crossings(camera_id, crossings)
+        except Exception:  # noqa: BLE001 - these crossings are lost for the statistics, still in the log above
+            db.session.rollback()
+            log.exception("Camera %s: %s crossing(s) not stored", camera_id, len(crossings))
+    return totals
+
+
+def _stored_totals(camera_id: int, since: datetime) -> dict:
+    try:
+        return traffic_service.totals_since(camera_id, since)
+    except Exception:  # noqa: BLE001 - the live view then starts at zero
+        db.session.rollback()
+        log.exception("Camera %s: cannot read today's counts", camera_id)
+        return {}
 
 
 def _check_density(camera_id: int, detection, jpeg: bytes) -> None:

@@ -549,3 +549,51 @@ Batasan:
 3. Data bus sedikit (150 objek latih), dan siang hari belum diuji.
 4. Pemasangan di EC2 menunggu persetujuan dosen. Caranya: salin folder model ke `backend/models/` di server, ubah `YOLO_MODEL_PATH`, lalu buat ulang container worker.
 5. Pada siang hari (21 Desember), model ini sekali memberi kotak `motorcycle` (conf 0,28) yang menutupi 52% gambar Tugu, mencakup langit dan gedung. Penyebabnya data latih: 430 dari 606 kotak dataset Itenas adalah foto kendaraan dari dekat yang lebih dari 30% luas gambar. Karena itu ditambahkan `YOLO_MAX_BOX_AREA` (bawaan 0,40): kotak kendaraan yang lebih luas dari 40% gambar dibuang. Kendaraan asli di ketiga kamera paling luas 21% (bus dekat di kamera 1). Perbaikan dari akarnya adalah melatih ulang tanpa gambar jarak dekat itu, sekalian dengan gambar Seribu Wajah siang.
+
+## 19. Validasi dengan hitungan manusia dan model akhir (2026-12-22, tahap 4 dan 5)
+
+**Model akhir** `backend/models/yolo26s_akhir.pt`: YOLO26s, 25 epoch, 10 lapisan awal dibekukan, imgsz latih 640, dipakai pada 512. Data latihnya gabungan Roboflow (bagian 18) dan 820 frame Seribu Wajah siang dan malam. Label frame Seribu Wajah dibuat otomatis oleh YOLO26m@1280 dan model beku bagian 18, bukan oleh manusia. Percobaan antara (`freeze_v2`) ditolak karena tidak lebih baik.
+
+**Hitungan garis.** Enam video (3 kamera, siang 22 Desember dan malam 16 Desember), satu garis per kamera, dibandingkan dengan hitungan manual: 314 kendaraan siang dan 197 malam. Lintasan dicocokkan satu per satu (arah sama, selisih waktu paling lama 1,5 detik). Persentase adalah kendaraan manual yang ditemukan sistem.
+
+| Model @512 | Siang 5 fps | Malam 5 fps | Siang 3 fps | Malam 3 fps |
+|---|---|---|---|---|
+| YOLO26s COCO | 88% | 57% | 82% | 54% |
+| Beku (bagian 18) | 97% | 94% | 91% | 84% |
+| **Akhir** | **97%** | **95%** | **88%** | **90%** |
+
+Hitungan manual awal dibuat dengan bantuan saran dari model beku, sehingga kendaraan yang tidak dilihat model itu ikut terlewat dan skornya terlalu tinggi (96–100%). Semua lintasan tanpa pasangan dari semua model lalu diperiksa lewat gambar. Hasilnya 19 kendaraan ditambahkan dan 1 arah dibetulkan. Angka di tabel memakai hitungan yang sudah dilengkapi.
+
+**Gambar uji.** 99 gambar (50 siang, 49 malam) dengan label yang dikoreksi manusia, AP50:
+
+| Model @512 | Mobil siang | Mobil malam | Motor siang | Motor malam | mAP50 siang | mAP50 malam |
+|---|---|---|---|---|---|---|
+| YOLO26s COCO | 0,70 | 0,48 | 0,39 | 0,19 | 0,47 | 0,42 |
+| Beku (bagian 18) | 0,55 | 0,45 | 0,34 | 0,30 | 0,33 | 0,19 |
+| **Akhir** | **0,83** | **0,69** | **0,59** | **0,47** | 0,44 | 0,29 |
+
+Batasan:
+
+1. Target mAP50 0,70 untuk 4 kelas belum tercapai oleh model mana pun. Bus hanya punya 1 contoh dan truk 4–10 contoh, jadi nilainya tidak bisa dipercaya, tetapi menarik rata-rata turun.
+2. Skor mobil model akhir mungkin terlalu tinggi: YOLO26m membuat label latih sekaligus label awal gambar uji, dan gambar uji siang berasal dari sore yang sama dengan frame latih (selisih minimal 60 detik).
+3. Kamera 1 malam kelebihan 15 hitungan pada 5 fps, sebagian besar pantulan lampu belakang di jalan basah yang dihitung sebagai motor kedua.
+4. Angka 3 fps diukur di laptop dari rekaman, bukan di EC2.
+
+**Garis baru.** Kamera 2 mendapat `masuk_unila_2` (jalan masuk kedua ke Unila). Di kamera 3, `sisi_kanan` dipendekkan dan `kanan_jauh` ditambahkan untuk jalan di balik pembatas oranye. Kendaraan di `kanan_jauh` terlalu kecil pada imgsz 512, sehingga banyak yang terlewat. Memotong bagian gambar itu dan mendeteksinya terpisah menemukan jauh lebih banyak (26 banding 5 deteksi pada 30 frame), tetapi belum dibuat.
+
+## 20. Volume kendaraan di basis data, tahap 3 (2026-12-22)
+
+`detections` dan `hourly_stats` berisi kendaraan yang terlihat per frame, yaitu kepadatan. Volume kini disimpan terpisah dari lintasan garis (bagian 17), dalam dua tabel baru (migrasi `0005`, tabel lama tidak diubah):
+
+- `vehicle_crossings`: satu baris per kendaraan per garis (kamera, garis, `track_id`, arah, jenis, confidence, waktu).
+- `traffic_counts`: jumlah per 15 menit untuk setiap kamera, garis, arah, dan jenis. Tabel ini ditambah dalam transaksi yang sama dengan `vehicle_crossings`, jadi keduanya selalu cocok dan tidak perlu tugas terjadwal.
+
+**Gabungan garis.** Garis di file zona boleh punya `"group"`, misalnya `"group": "Masuk Unila"` pada `masuk_unila` dan `masuk_unila_2`. Statistik menjumlahkannya dengan nama itu. Garis tanpa `group` tidak dijumlahkan, karena satu kendaraan bisa melewati dua garis (kedua sisi Tugu) dan akan terhitung dua kali. Di basis data, garis tetap disimpan sendiri-sendiri.
+
+**API.** `GET /api/cameras/<id>/stats/volume?from=&to=` memberi jumlah per jam, garis, dan arah, dirinci per jenis. Halaman kamera di dashboard menampilkannya sebagai tabel dan grafik 24 jam. Grafik lama diberi nama "Kepadatan" supaya tidak tertukar dengan volume.
+
+**Panel di video** kini menampilkan hitungan hari ini (mulai 00.00 WIB). Angkanya dibaca kembali dari basis data saat worker dinyalakan ulang, sehingga batasan nomor 4 di bagian 17 sudah teratasi.
+
+**Uji.** Deteksi 6 video validasi dilewatkan ke fungsi worker dan basis data tes: isi kedua tabel dan panel sama persis pada keenam video.
+
+Batasan: bila basis data mati, lintasan pada saat itu hanya tercatat di log dan tidak disimpan ulang.

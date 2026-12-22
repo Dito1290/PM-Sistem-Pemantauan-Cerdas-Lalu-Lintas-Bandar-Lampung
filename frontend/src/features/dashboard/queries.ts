@@ -9,6 +9,7 @@ export const keys = {
   camera: (id: number) => ["camera", id] as const,
   hourly: (id: number) => ["hourly", id] as const,
   daily: (id: number) => ["daily", id] as const,
+  volume: (id: number) => ["volume", id] as const,
   detections: (id: number) => ["detections", id] as const,
   anomalies: ["anomalies"] as const,
 };
@@ -48,6 +49,17 @@ export const useDaily = (id: number) =>
     enabled: isCameraId(id),
     queryFn: () => api.daily(id, wibDay(-6), wibDay(0)),
     refetchInterval: 15 * MINUTE,
+  });
+
+export const useVolume = (id: number) =>
+  useQuery({
+    queryKey: keys.volume(id),
+    enabled: isCameraId(id),
+    queryFn: () => {
+      const { from, to } = lastDayWindow();
+      return api.volume(id, from, to);
+    },
+    refetchInterval: MINUTE,
   });
 
 export const useDetections = (id: number) =>

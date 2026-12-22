@@ -14,7 +14,8 @@ from citysight.services.realtime import CHANNEL
 def test_success_envelope(client, operator_headers, make_camera):
     make_camera()
     for path in ["/api/cameras", "/api/cameras/1", "/api/cameras/1/detections",
-                 "/api/cameras/1/stats/hourly", "/api/cameras/1/stats/daily", "/api/stats/summary",
+                 "/api/cameras/1/stats/hourly", "/api/cameras/1/stats/daily", "/api/cameras/1/stats/volume",
+                 "/api/stats/summary",
                  "/api/auth/me"]:
         res = client.get(path, headers=operator_headers)
         assert res.status_code == 200, path

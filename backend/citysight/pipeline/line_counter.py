@@ -7,7 +7,8 @@ Lines are drawn per camera in the zones file (scripts/atur_zona.py --garis):
 
 Coordinates are relative to the frame (0..1). ``in_direction`` is the side of the
 line, seen from p1 towards p2, that vehicles going "in" end up on ("left" or
-"right"); crossing the other way is "out".
+"right"); crossing the other way is "out". Lines with the same optional "group"
+("group": "Masuk Unila") are added up under that name in the volume statistics.
 
 A vehicle (one track_id, pipeline/tracking.py) is counted on a line when:
 
@@ -34,6 +35,11 @@ from __future__ import annotations
 import threading
 from collections import Counter
 from dataclasses import dataclass, field
+
+
+def display_name(line: dict) -> str:
+    """'masuk_unila' -> 'Masuk Unila'; the group's name for a line that belongs to one."""
+    return line.get("group") or line["id"].replace("_", " ").title()
 
 
 def side(p1: tuple[float, float], p2: tuple[float, float], pt: tuple[float, float]) -> int:
@@ -75,8 +81,10 @@ class LineCounter:
         self.last_t: float | None = None
         self.hysteresis = 2
         self.vehicles: dict[int, _Vehicle] = {}
-        # {line_id: {"in": {category: n}, "out": {category: n}}} since the worker started, for the live view
+        # {line_id: {"in": {category: n}, "out": {category: n}}} today, for the live view;
+        # the worker loads it from the database at the start of ``day``
         self.totals: dict[str, dict[str, dict[str, int]]] = {}
+        self.day = None
         self.lock = threading.Lock()
 
     def update(self, t: float, boxes: list[dict], lines: list[dict]) -> list[dict]:

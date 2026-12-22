@@ -13,6 +13,7 @@ import { isCrowded, useLive } from "../live/LiveProvider";
 import { useCamera, useDaily, useDetections, useHourly } from "../queries";
 import { ChartSection } from "./ChartSection";
 import { ReportSection } from "./ReportSection";
+import { VolumeSection } from "./VolumeSection";
 import { dailyColumns, hourlyColumns } from "./columns";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -108,8 +109,12 @@ export function CameraPage() {
       />
 
       <Enter order={0} className="mt-10">
+        <VolumeSection cameraId={id} now={now} />
+      </Enter>
+
+      <Enter order={1} className="mt-0.5">
         <ChartSection
-          title="24 jam terakhir"
+          title="Kepadatan 24 jam terakhir"
           description="Rata-rata kendaraan per frame, tiap jam."
           query={hourly}
           columns={hourlyColumns(hourly.data, now)}
@@ -119,9 +124,9 @@ export function CameraPage() {
       </Enter>
 
       <div className="mt-0.5 grid grid-cols-1 gap-0.5 lg:grid-cols-2">
-        <Enter order={1}>
+        <Enter order={2}>
           <ChartSection
-            title="7 hari terakhir"
+            title="Kepadatan 7 hari terakhir"
             description="Rata-rata kendaraan per frame, tiap hari."
             query={daily}
             columns={dailyColumns(daily.data)}
@@ -129,7 +134,7 @@ export function CameraPage() {
           />
         </Enter>
 
-        <Enter order={2}>
+        <Enter order={3}>
           <section aria-labelledby="frame-title" className="h-full bg-surface p-5 lg:p-6">
             <h2 id="frame-title" className="text-lead tracking-[-0.03em]">
               Frame terbaru
@@ -175,7 +180,7 @@ export function CameraPage() {
         </Enter>
       </div>
 
-      <Enter order={3} className="mt-0.5">
+      <Enter order={4} className="mt-0.5">
         <ReportSection cameraId={id} cameraName={info.name} />
       </Enter>
     </>
