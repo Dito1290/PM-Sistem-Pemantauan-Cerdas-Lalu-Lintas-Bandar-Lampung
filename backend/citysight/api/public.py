@@ -74,7 +74,8 @@ _BOX_COLORS = {
 
 
 def _draw_label(image, text: str, x: int, y: int, color, size: float = 1.0) -> int:
-    """Black text on a tag in ``color`` just above (x, y). Returns the tag's top edge."""
+    """Text on a tag in ``color`` just above (x, y): white on dark colors, else black.
+    Returns the tag's top edge."""
     import cv2
 
     scale = max(0.45, image.shape[1] / 1600) * size
@@ -82,39 +83,104 @@ def _draw_label(image, text: str, x: int, y: int, color, size: float = 1.0) -> i
     top = max(0, y - h - base - 4)
     x = max(0, min(x, image.shape[1] - w - 6))  # keep the whole tag inside the picture
     cv2.rectangle(image, (x, top), (x + w + 6, top + h + base + 4), color, -1)
-    cv2.putText(image, text, (x + 3, top + h + 2), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 2, cv2.LINE_AA)
+    dark = 0.11 * color[0] + 0.59 * color[1] + 0.30 * color[2] < 90
+    cv2.putText(image, text, (x + 3, top + h + 2), cv2.FONT_HERSHEY_SIMPLEX, scale,
+                (255, 255, 255) if dark else (0, 0, 0), 2, cv2.LINE_AA)
     return top
 
 
-_LINE_COLOR = (255, 0, 255)  # magenta: stands out from the box colours
+# One color per counting line (BGR), none of them a box color. The same color marks
+# the line's row in the panel, so the counts do not have to sit on the road.
+_LINE_COLORS = ((110, 230, 90), (190, 110, 255), (225, 215, 70), (250, 150, 175))
 _CATEGORY_NAMES = {"motorcycle": "motor", "car": "mobil", "bus": "bus", "truck": "truk"}
 
 
-def _count_text(line_id: str, direction: str, per_category: dict[str, int]) -> str:
-    """'kanan IN 36: 20 motor, 14 mobil, 2 truk' (categories with no vehicle are left out)."""
-    parts = [f"{per_category[c]} {name}" for c, name in _CATEGORY_NAMES.items() if per_category.get(c)]
-    text = f"{line_id} {direction.upper()} {sum(per_category.values())}"
-    return f"{text}: {', '.join(parts)}" if parts else text
+def _panel_rows(lines: list[dict], totals: dict | None) -> list[tuple[str, str, str, str]]:
+    """(name, IN total, OUT total, 'n motor  n mobil' of both directions) per line."""
+    rows = []
+    for line in lines:
+        name = line["id"].replace("_", " ").title()
+        if totals is None:  # no counting here (scripts/atur_zona.py): names only
+            rows.append((name, "", "", ""))
+            continue
+        count = totals.get(line["id"], {})
+        in_, out = count.get("in", {}), count.get("out", {})
+        detail = "  ".join(f"{in_.get(c, 0) + out.get(c, 0)} {label}" for c, label in _CATEGORY_NAMES.items()
+                           if in_.get(c) or out.get(c))
+        rows.append((name, str(sum(in_.values())), str(sum(out.values())), detail))
+    return rows
+
+
+def _draw_panel(image, lines: list[dict], totals: dict | None) -> None:
+    """Dark see-through table with the counts, top left under the camera's clock."""
+    import cv2
+
+    rows = _panel_rows(lines, totals)
+    k = image.shape[1] / 1280
+    font = cv2.FONT_HERSHEY_DUPLEX
+
+    def width(text: str, size: float) -> int:
+        return cv2.getTextSize(text, font, size * k, 1)[0][0]
+
+    def write(text: str, x: float, y: float, size: float, color) -> None:
+        cv2.putText(image, text, (round(x), round(y)), font, size * k, color, 1, cv2.LINE_AA)
+
+    names = max(width(r[0], 0.55) for r in rows)
+    col = 58 * k  # width of the IN and of the OUT column
+    left, top = 14 * k, 40 * k
+    inner = names + (2 * col if totals is not None else 0)
+    inner = max([inner] + [width(r[3], 0.42) for r in rows])
+    head = 24 * k if totals is not None else 6 * k
+    heights = [(44 if r[3] else 27) * k for r in rows]
+    x2, y2 = round(left + 40 * k + inner), round(top + head + sum(heights) + 4 * k)
+    area = image[round(top):y2, round(left):x2]
+    area[:] = (area * 0.2 + 12).astype(area.dtype)
+
+    x, right, y = left + 28 * k, x2 - 12 * k, top + head
+    if totals is not None:
+        for text, edge in (("IN", right - col), ("OUT", right)):
+            write(text, edge - width(text, 0.42), top + 18 * k, 0.42, (205, 205, 205))
+    for i, ((name, in_, out, detail), height) in enumerate(zip(rows, heights)):
+        cv2.circle(image, (round(left + 14 * k), round(y + 13 * k)), max(2, round(5 * k)),
+                   _LINE_COLORS[i % len(_LINE_COLORS)], -1, cv2.LINE_AA)
+        write(name, x, y + 19 * k, 0.55, (255, 255, 255))
+        write(in_, right - col - width(in_, 0.55), y + 19 * k, 0.55, (255, 255, 255))
+        write(out, right - width(out, 0.55), y + 19 * k, 0.55, (255, 255, 255))
+        if detail:
+            write(detail, x, y + 36 * k, 0.42, (205, 205, 205))
+        y += height
 
 
 def draw_lines(image, lines: list[dict], totals: dict | None = None) -> None:
-    """Counting lines, an arrow towards the IN side, and the IN/OUT counts per vehicle
-    category of each line (two tags above the line's start)."""
+    """Counting lines, each with an arrow towards its IN side and IN/OUT written beside
+    it, and one panel with the counts of all lines."""
     import cv2
 
+    if not lines:
+        return
     height, width = image.shape[:2]
-    for line in lines:
+    k = width / 1280
+    thin = max(1, round(2 * k))
+    for i, line in enumerate(lines):
+        color = _LINE_COLORS[i % len(_LINE_COLORS)]
         (x1, y1), (x2, y2) = [(round(x * width), round(y * height)) for x, y in (line["p1"], line["p2"])]
-        cv2.line(image, (x1, y1), (x2, y2), _LINE_COLOR, 3, cv2.LINE_AA)
         dx, dy = x2 - x1, y2 - y1
         norm = max(1.0, (dx * dx + dy * dy) ** 0.5)
         nx, ny = (-dy / norm, dx / norm) if line["in_direction"] == "right" else (dy / norm, -dx / norm)
         mx, my = (x1 + x2) // 2, (y1 + y2) // 2
-        cv2.arrowedLine(image, (mx, my), (round(mx + nx * 45), round(my + ny * 45)), _LINE_COLOR, 3,
-                        cv2.LINE_AA, tipLength=0.35)
-        count = (totals or {}).get(line["id"], {})
-        top = _draw_label(image, _count_text(line["id"], "out", count.get("out", {})), x1, y1, _LINE_COLOR, 0.85)
-        _draw_label(image, _count_text(line["id"], "in", count.get("in", {})), x1, top, _LINE_COLOR, 0.85)
+        tip = (round(mx + nx * 30 * k), round(my + ny * 30 * k))
+        for stroke, shade in ((thin + 2, (30, 30, 30)), (thin, color)):  # dark edge: visible on any road
+            cv2.line(image, (x1, y1), (x2, y2), shade, stroke, cv2.LINE_AA)
+            cv2.arrowedLine(image, (mx, my), tip, shade, stroke, cv2.LINE_AA, tipLength=0.4)
+        for end in ((x1, y1), (x2, y2)):
+            cv2.circle(image, end, max(2, round(4 * k)), color, -1, cv2.LINE_AA)
+        # "IN" past the arrow tip, "OUT" on the other side: crossing towards a word counts as it
+        for text, away in (("IN", 46), ("OUT", -26)):
+            (w, h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_DUPLEX, 0.5 * k, 1)
+            org = (round(mx + nx * away * k - w / 2), round(my + ny * away * k + h / 2))
+            for stroke, shade in ((max(3, round(4 * k)), (30, 30, 30)), (1, color)):
+                cv2.putText(image, text, org, cv2.FONT_HERSHEY_DUPLEX, 0.5 * k, shade, stroke, cv2.LINE_AA)
+    _draw_panel(image, lines, totals)
 
 
 def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int, line_counts: dict | None = None) -> bytes:
@@ -127,7 +193,6 @@ def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int, line_counts: dic
     image = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return jpeg
-    draw_lines(image, zones_from(current_app.config["ANOMALY_ZONES_FILE"]).lines(camera_id), line_counts)
     height, width = image.shape[:2]
     for b in boxes:
         x1, y1, x2, y2 = b["box"]
@@ -135,7 +200,9 @@ def _draw_boxes(jpeg: bytes, boxes: list[dict], camera_id: int, line_counts: dic
         cv2.rectangle(image, (int(x1 * width), int(y1 * height)), (int(x2 * width), int(y2 * height)),
                       color, 2)
         if "track_id" in b:  # vehicle ID from the tracker (pipeline/tracking.py)
-            _draw_label(image, str(b["track_id"]), int(x1 * width), int(y1 * height), color)
+            _draw_label(image, str(b["track_id"]), int(x1 * width), int(y1 * height), color, 0.6)
+    # last, so no box or ID covers the counts
+    draw_lines(image, zones_from(current_app.config["ANOMALY_ZONES_FILE"]).lines(camera_id), line_counts or {})
     ok_, buffer = cv2.imencode(".jpg", image)
     return buffer.tobytes() if ok_ else jpeg
 

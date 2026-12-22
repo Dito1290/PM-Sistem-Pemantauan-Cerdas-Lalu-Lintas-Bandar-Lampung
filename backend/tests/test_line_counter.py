@@ -103,3 +103,23 @@ def test_worker_counts_a_vehicle_driving_over_the_line(counting, redis_client, m
         detect_latest_frame.apply(args=[camera_id]).get()
     meta = json.loads(redis_client.hget(live_frame.live_key(camera_id), "meta"))
     assert meta["line_counts"] == {"A": {"in": {"car": 1}, "out": {}}}
+
+
+def test_overlay_panel_sums_per_line_and_draws():
+    import numpy as np
+
+    from citysight.api.public import _panel_rows, draw_lines
+
+    lines = [{"id": "masuk_unila", "p1": [0.7, 0.5], "p2": [0.8, 0.9], "in_direction": "left"},
+             {"id": "kiri", "p1": [0.1, 0.5], "p2": [0.4, 0.5], "in_direction": "right"}]
+    totals = {"masuk_unila": {"in": {"motorcycle": 3, "car": 1}, "out": {"car": 2}}}
+    assert _panel_rows(lines, totals) == [("Masuk Unila", "4", "2", "3 motor  3 mobil"), ("Kiri", "0", "0", "")]
+    assert _panel_rows(lines, None)[0] == ("Masuk Unila", "", "", "")
+
+    for size, counts in (((720, 1280, 3), totals), ((90, 160, 3), totals), ((720, 1280, 3), None)):
+        image = np.full(size, 128, np.uint8)
+        draw_lines(image, lines, counts)
+        assert (image != 128).any()
+    untouched = np.full((90, 160, 3), 128, np.uint8)
+    draw_lines(untouched, [], {})
+    assert (untouched == 128).all()
