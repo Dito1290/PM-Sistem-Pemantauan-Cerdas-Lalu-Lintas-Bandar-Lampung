@@ -123,3 +123,18 @@ def test_overlay_panel_sums_per_line_and_draws():
     untouched = np.full((90, 160, 3), 128, np.uint8)
     draw_lines(untouched, [], {})
     assert (untouched == 128).all()
+
+
+def test_ignored_box_is_not_counted_but_a_vehicle_beside_it_is(counting, redis_client, make_camera):
+    camera_id = make_camera()
+    kerb = [0.73, 0.52, 0.77, 0.56]
+    counting.write_text(json.dumps({str(camera_id): {"ignore": [kerb], "lines": [LINE]}}))
+    model = FakeYolo()
+    set_detector(VehicleDetector(model, CLASS_NAMES, confidence=0.25, iou=0.5))
+    now = time.time() - 2
+    for i, (box, expected) in enumerate(((kerb, 1), ([0.75, 0.52, 0.79, 0.56], 2))):
+        model.detections = [(2, 0.7, box), (2, 0.4, [0.2, 0.2, 0.3, 0.3])]
+        frame_queue.push_frame(redis_client, camera_id, now + i * 0.2, jpeg(), 10)
+        event = detect_latest_frame.apply(args=[camera_id]).get()
+        assert (event["car_count"], event["total_vehicle"]) == (expected, expected)
+        assert len(json.loads(redis_client.hget(live_frame.live_key(camera_id), "meta"))["boxes"]) == expected

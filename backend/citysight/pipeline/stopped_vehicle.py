@@ -65,6 +65,17 @@ def iou(a: list[float], b: list[float]) -> float:
     return inter / union if union > 0 else 0.0
 
 
+# A known false box ("ignore" in the zones file) is dropped when it matches this well. The
+# confidence does not help: the striped kerb at Tugu scores 0.3-0.75, like real cars there.
+# A real vehicle of that size matches for a frame or two while passing; the tracker bridges that.
+IGNORE_IOU = 0.6
+
+
+def drop_ignored(boxes: list[dict], ignored: list[list[float]]) -> list[dict]:
+    """Remove boxes on fixed objects the model keeps mistaking for a vehicle (a striped kerb)."""
+    return [b for b in boxes if all(iou(b["box"], fixed) < IGNORE_IOU for fixed in ignored)]
+
+
 def as_areas(zone) -> list[list[list[float]]]:
     """A single polygon or a list of polygons -> list of polygons."""
     if not zone:
@@ -226,11 +237,17 @@ class Zones:
         self._disabled: dict[int, set[str]] = {}
         self._hours: dict[int, dict[str, list[tuple[int, int]]]] = {}
         self._lines: dict[int, list[dict]] = {}
+        self._ignored: dict[int, list[list[float]]] = {}
 
     def lines(self, camera_id: int) -> list[dict]:
         """Counting lines of this camera (pipeline/line_counter.py), read with the zones."""
         self.get(camera_id)
         return self._lines.get(camera_id, [])
+
+    def ignored(self, camera_id: int) -> list[list[float]]:
+        """Boxes [x1, y1, x2, y2] of fixed objects that are not vehicles, see drop_ignored()."""
+        self.get(camera_id)
+        return self._ignored.get(camera_id, [])
 
     def disabled(self, camera_id: int, local_time=None) -> set[str]:
         """Checks switched off for this camera, always or at ``local_time`` (a datetime.time
@@ -250,16 +267,18 @@ class Zones:
             mtime = os.path.getmtime(self.path)
         except OSError:
             self._zones, self._disabled, self._hours, self._lines, self._mtime = {}, {}, {}, {}, None
+            self._ignored = {}
             return None
         if mtime != self._mtime:
             self._mtime = mtime
             try:
                 with open(self.path, encoding="utf-8") as f:
                     raw = json.load(f)
-                zones, disabled, hours, lines = {}, {}, {}, {}
+                zones, disabled, hours, lines, ignored = {}, {}, {}, {}, {}
                 for k, v in raw.items():
                     if isinstance(v, dict):
                         lines[int(k)] = [_parse_line(line) for line in v.get("lines", [])]
+                        ignored[int(k)] = [[float(x) for x in box] for box in v.get("ignore", []) if len(box) == 4]
                         disabled[int(k)] = set(v.get("disabled", []))
                         hours[int(k)] = {check: [_parse_span(s) for s in spans]
                                          for check, spans in v.get("disabled_hours", {}).items()}
@@ -269,10 +288,11 @@ class Zones:
                     if areas:
                         zones[int(k)] = areas
                 self._zones, self._disabled, self._hours, self._lines = zones, disabled, hours, lines
+                self._ignored = ignored
                 log.info("Loaded road zones for camera(s) %s from %s", sorted(self._zones), self.path)
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 log.error("Cannot read road zones %s: %s", self.path, exc)
-                self._zones, self._lines = {}, {}
+                self._zones, self._lines, self._ignored = {}, {}, {}
         return self._zones.get(camera_id)
 
 

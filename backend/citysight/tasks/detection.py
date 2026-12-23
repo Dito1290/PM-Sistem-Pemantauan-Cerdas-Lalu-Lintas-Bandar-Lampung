@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import Counter
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import redis
@@ -65,6 +67,12 @@ def detect_latest_frame(camera_id: int) -> dict | None:
             return None
         image = decode_jpeg(frame.jpeg)
         counts, boxes = get_detector(config).detect_with_boxes(image)
+        ignored = stopped_vehicle.zones_from(config["ANOMALY_ZONES_FILE"]).ignored(camera_id)
+        if ignored:
+            kept = stopped_vehicle.drop_ignored(boxes, ignored)
+            dropped = Counter(b["category"] for b in boxes) - Counter(b["category"] for b in kept)
+            counts = replace(counts, **{c: getattr(counts, c) - n for c, n in dropped.items() if hasattr(counts, c)})
+            boxes = kept
         line_counts = None
         if tracker is not None:
             with tracker.lock:
