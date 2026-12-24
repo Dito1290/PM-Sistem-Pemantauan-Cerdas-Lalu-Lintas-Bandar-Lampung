@@ -29,7 +29,7 @@ export function CameraMap() {
   const [activeId, setActiveId] = useState(CAMERAS[0].id);
   const camera = CAMERAS.find((c) => c.id === activeId) ?? CAMERAS[0];
   const live = usePublicCameras();
-  const real = live.get(camera.name);
+  const real = live.get(camera.code);
   const sample = useSampleCounts(camera.typical);
   const counts = real?.counts ?? sample;
   const total = counts.car + counts.motorcycle + counts.bus + counts.truck;
@@ -79,7 +79,7 @@ export function CameraMap() {
                 eventHandlers={{ click: () => setActiveId(c.id) }}
               >
                 <Popup minWidth={260} maxWidth={320} autoPanPadding={[16, 16]}>
-                  <CameraPopup sample={c} camera={live.get(c.name)} />
+                  <CameraPopup sample={c} camera={live.get(c.code)} />
                 </Popup>
               </Marker>
             ))}
