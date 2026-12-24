@@ -1,14 +1,16 @@
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useId, useRef, useState } from "react";
 import { NavLink, useLocation, useOutlet } from "react-router-dom";
 import { Siger } from "@/components/siger/Siger";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { DEMO_MODE } from "@/lib/api";
 import { formatAgo } from "@/lib/format";
+import { useTheme } from "@/lib/theme";
 import { useNow } from "@/lib/useNow";
 import { ConnectionStatus } from "./components/StatusLabel";
 import { LiveProvider, useLive } from "./live/LiveProvider";
-import { useTheme } from "./theme";
 import { ANOMALY_LABELS } from "./anomaly/labels";
 import { useAnomalies } from "./queries";
 
@@ -52,6 +54,66 @@ function NavItem({ to, end, badge, children }: { to: string; end?: boolean; badg
   );
 }
 
+/** Name, role and sign-out. Closes on a click outside, on Escape (focus back on the button) and on a page change. */
+function AccountMenu({ username, role, onLogout }: { username: string; role: string; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const { pathname } = useLocation();
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="btn-text flex max-w-[9rem] items-center gap-1.5"
+        aria-label={`${username}, menu akun`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {/* Under 400px only a person icon fits on the first header row; aria-label carries the name. */}
+        <svg viewBox="0 0 24 24" className="size-5 shrink-0 min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg>
+        <span className="truncate max-[399.98px]:hidden">{username}</span>
+        <span aria-hidden="true" className={`text-small transition-transform max-[399.98px]:hidden ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open ? (
+        <div id={menuId} className="absolute top-full right-0 z-40 mt-2 w-56 bg-surface p-4 text-ink shadow-lg">
+          <p className="m-0 font-medium break-words">{username}</p>
+          <p className="m-0 text-small text-muted">{role}</p>
+          <button type="button" className="btn btn-quiet mt-4 w-full" onClick={onLogout}>
+            Keluar
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Shell() {
   const { user, logout } = useAuth();
   const { connection, lastEventAt, newAnomaly, dismissAnomaly } = useLive();
@@ -59,7 +121,7 @@ function Shell() {
   const now = useNow();
   const location = useLocation();
   const outlet = useOutlet();
-  const { theme, toggle } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   return (
     <div data-theme={theme} className="min-h-svh bg-ground text-ink">
@@ -70,15 +132,18 @@ function Shell() {
       ) : null}
 
       {/*
-        Phone: wordmark and sign-out on the first row, navigation and the live
-        status on the second. Desktop: one row.
+        Phone: wordmark, live dot, theme and account on the first row; the
+        navigation scrolls sideways on the second. Desktop: one row.
       */}
-      <header className="page-x flex flex-wrap items-center gap-x-8 gap-y-2 bg-deep py-3 text-deep-ink lg:py-4">
-        <NavLink to="/dasbor" end className="order-1 flex items-center gap-2.5 text-lead font-medium tracking-[-0.04em]">
+      <header className="page-x flex flex-wrap items-center gap-x-3 gap-y-1 bg-deep py-2 text-deep-ink sm:gap-x-6 lg:flex-nowrap lg:gap-x-8 lg:py-3">
+        <NavLink to="/dasbor" end className="flex shrink-0 items-center gap-2.5 text-lead font-medium tracking-[-0.04em]">
           <Siger className="h-auto w-8" />
           CitySight
         </NavLink>
-        <nav aria-label="Dasbor" className="order-3 flex basis-full flex-wrap gap-x-6 sm:basis-auto lg:order-2">
+        <nav
+          aria-label="Dasbor"
+          className="order-last -mx-1 flex basis-full gap-x-6 overflow-x-auto px-1 whitespace-nowrap [scrollbar-width:none] lg:order-none lg:mx-0 lg:basis-auto lg:px-0"
+        >
           <NavItem to="/dasbor" end>
             Ringkasan
           </NavItem>
@@ -88,24 +153,15 @@ function Shell() {
           <NavItem to="/dasbor/ruang-kendali">Ruang kendali</NavItem>
           {user?.role === "admin" ? <NavItem to="/dasbor/kelola">Kelola kamera</NavItem> : null}
         </nav>
-        {/* Only the connection word is announced; the ticking "x detik lalu" is not. */}
-        <p className="order-4 m-0 flex items-center gap-2 lg:order-3 lg:ml-auto">
+        {/* Only the connection word is announced; the ticking "x detik lalu" is not. On a phone only the dot shows. */}
+        <p className="m-0 ml-auto flex shrink-0 items-center gap-2">
           <span aria-live="polite">
-            <ConnectionStatus connection={connection} beat={lastEventAt} />
+            <ConnectionStatus connection={connection} beat={lastEventAt} labelClassName="max-sm:sr-only" />
           </span>
-          {lastEventAt ? <span className="opacity-75">· {formatAgo(lastEventAt, now)}</span> : null}
+          {lastEventAt ? <span className="hidden opacity-75 xl:inline">· {formatAgo(lastEventAt, now)}</span> : null}
         </p>
-        <div className="order-2 ml-auto flex items-center gap-5 lg:order-4 lg:ml-0">
-          <p className="m-0 hidden sm:block">
-            {user?.username} <span className="opacity-75">· {user ? ROLE_LABEL[user.role] : ""}</span>
-          </p>
-          <button type="button" className="btn-text" aria-pressed={theme === "dark"} onClick={toggle}>
-            {theme === "dark" ? "Mode terang" : "Mode gelap"}
-          </button>
-          <button type="button" className="btn-text" onClick={() => void logout()}>
-            Keluar
-          </button>
-        </div>
+        <ThemeToggle theme={theme} onChange={setTheme} />
+        {user ? <AccountMenu username={user.username} role={ROLE_LABEL[user.role]} onLogout={() => void logout()} /> : null}
       </header>
 
       {newAnomaly ? (

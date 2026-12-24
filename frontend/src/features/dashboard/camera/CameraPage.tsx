@@ -1,11 +1,12 @@
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { ApiError } from "@/lib/api";
 import { formatAgo, formatClock, formatInteger } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
 import { CameraFeed } from "../components/CameraFeed";
-import { LiveBoard } from "../components/LiveBoard";
+import { VehicleBars } from "../components/VehicleBars";
 import { Loading, LoadError } from "../components/QueryState";
 import { StreamStatus } from "../components/StatusLabel";
 import { Sparkline } from "../components/Sparkline";
@@ -75,26 +76,46 @@ export function CameraPage() {
     <>
       {backLink}
 
-      <LiveBoard
-        title={info.name}
-        subtitle={
-          <>
-            <p className="m-0">{info.location}</p>
-            <p className="mt-2 mb-0 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <StreamStatus state={info.status === "inactive" ? "stopped" : info.stream?.state} />
-              <span>{info.status === "active" ? "Aktif" : "Nonaktif"}</span>
+      {/* lg and up: video two thirds on the left, the figures beside it; phone: video, then figures. */}
+      <section aria-labelledby="board-title" className="bleed bg-surface pt-6 pb-8">
+        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <h1 id="board-title" className="text-head">
+            {info.name}
+          </h1>
+          <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{info.location}</span>
+            <StreamStatus state={info.status === "inactive" ? "stopped" : info.stream?.state} />
+            <span>{info.status === "active" ? "Aktif" : "Nonaktif"}</span>
+          </p>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-3">
+          <motion.div className="lg:col-span-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE }}>
+            <CameraFeed cameraId={info.id} name={info.name} active={info.status === "active"} />
+          </motion.div>
+
+          <motion.div
+            className="flex flex-col gap-6"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE, delay: 0.1 }}
+          >
+            <p className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className="text-[clamp(4rem,7vw,7.5rem)] leading-[0.85] font-medium tracking-[-0.05em]" style={{ fontVariantNumeric: "tabular-nums" }}>
+                {frame ? <AnimatedNumber value={frame.total_vehicle} from={0} /> : "–"}
+              </span>
+              <span className="max-w-[12ch] text-lead leading-tight">kendaraan terlihat saat ini</span>
             </p>
-          </>
-        }
-        counts={frame}
-        totalLabel="kendaraan di frame terakhir"
-        media={<CameraFeed cameraId={info.id} name={info.name} active={info.status === "active"} />}
-        aside={
-          <>
-            <p className="m-0">{frame ? `Frame pukul ${formatClock(frame.timestamp)} WIB` : "Belum ada frame"}</p>
-            {info.stream?.last_frame_at ? <p className="m-0">Frame masuk {formatAgo(info.stream.last_frame_at, now)}</p> : null}
+            <VehicleBars counts={frame} barClassName="bg-accent" />
+            <div className="flex flex-col gap-1 text-small">
+              <p className="m-0">
+                {frame ? `Frame pukul ${formatClock(frame.timestamp)} WIB` : "Belum ada frame"}
+                {info.stream?.last_frame_at ? ` · masuk ${formatAgo(info.stream.last_frame_at, now)}` : ""}
+              </p>
+              <p className="m-0 text-muted">Dihitung per frame, bukan jumlah kendaraan unik yang lewat.</p>
+            </div>
             {info.status === "active" ? (
-              <div className="mt-4 max-w-[560px] text-accent">
+              <div className="text-accent">
                 <p className="m-0 mb-2 flex flex-wrap items-center gap-x-3 text-small text-muted">
                   60 detik terakhir
                   {isCrowded(frame?.total_vehicle, alert) ? (
@@ -104,9 +125,9 @@ export function CameraPage() {
                 <Sparkline points={history[id]} threshold={alert.threshold} height={56} label={`Kendaraan per frame di ${info.name}, 60 detik terakhir`} />
               </div>
             ) : null}
-          </>
-        }
-      />
+          </motion.div>
+        </div>
+      </section>
 
       <Enter order={0} className="mt-10">
         <VolumeSection cameraId={id} now={now} />

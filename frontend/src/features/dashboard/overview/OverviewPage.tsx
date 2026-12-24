@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
@@ -6,6 +5,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import type { FrameCounts, SummaryCamera } from "@/lib/api";
 import { formatAgo, formatClock, formatDecimal, formatInteger } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
+import { ANOMALY_LABELS } from "../anomaly/labels";
 import { CameraFeed } from "../components/CameraFeed";
 import { LiveBoard } from "../components/LiveBoard";
 import { Loading, LoadError } from "../components/QueryState";
@@ -13,13 +13,13 @@ import { StreamStatus } from "../components/StatusLabel";
 import { Sparkline } from "../components/Sparkline";
 import { isCrowded, useLive, type Point } from "../live/LiveProvider";
 import { AlertPanel } from "./AlertPanel";
-import { useSummary } from "../queries";
+import { useAnomalies, useSummary } from "../queries";
 import { OverviewMap } from "./OverviewMap";
 
 type Latest = FrameCounts & { timestamp: string };
 
 const EMPTY: FrameCounts = { car_count: 0, motorcycle_count: 0, bus_count: 0, truck_count: 0, total_vehicle: 0 };
-const EASE = [0.22, 1, 0.36, 1] as const;
+const ANOMALY_LIMIT = 3;
 
 function add(a: FrameCounts, b: FrameCounts): FrameCounts {
   return {
@@ -59,14 +59,18 @@ export function OverviewPage() {
       <LiveBoard
         title="Ringkasan lalu lintas"
         subtitle={
-          <p className="m-0">
-            {cameras.online} dari {cameras.total} kamera online · {cameras.active} aktif, batas {cameras.max_active}
-          </p>
+          <>
+            <p className="m-0">
+              {cameras.online} dari {cameras.total} kamera online · {cameras.active} aktif, batas {cameras.max_active}
+            </p>
+            <HourLine cameras={per_camera} lastEventAt={lastEventAt} now={now} />
+          </>
         }
         counts={per_camera.length ? total : null}
-        totalLabel="kendaraan di frame terakhir semua kamera"
-        aside={<HourAside cameras={per_camera} lastEventAt={lastEventAt} now={now} />}
+        totalLabel="kendaraan terlihat saat ini di semua kamera"
       />
+
+      <ActiveAnomalies />
 
       {per_camera.length === 0 ? (
         <section className="mt-10 bg-surface p-6">
@@ -87,59 +91,14 @@ export function OverviewPage() {
         </section>
       ) : (
         <>
-        <section aria-labelledby="feed-title" className="mt-10">
-          <h2 id="feed-title" className="text-lead tracking-[-0.03em]">
-            Kamera langsung
-          </h2>
-          <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {per_camera.map((camera) => (
-              <li key={camera.id}>
-                <Link to={`/dasbor/kamera/${camera.id}`} className="group block bg-surface p-3 transition-colors hover:bg-surface-2">
-                  <CameraFeed cameraId={camera.id} name={camera.name} active={camera.status === "active"} />
-                  <p className="m-0 mt-3 flex items-baseline justify-between gap-3">
-                    <span className="font-medium">{camera.name}</span>
-                    <span className="text-small">
-                      {crowded(camera) ? <span className="mr-2 bg-deep px-2 py-0.5 font-medium text-deep-ink">Padat</span> : null}
-                      {latestOf(camera)?.total_vehicle ?? "–"} kendaraan
-                    </span>
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <div className="mt-10">
-          <AlertPanel crowdedCount={crowdedCount} />
-        </div>
-        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <section aria-labelledby="peta-title" className="flex flex-col">
-            <h2 id="peta-title" className="text-lead tracking-[-0.03em]">
-              Peta kamera
-            </h2>
-            <motion.div
-              className="mt-4 flex flex-1 flex-col"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE, delay: 0.3 }}
-            >
-              <OverviewMap cameras={per_camera} highlight={highlight} />
-            </motion.div>
-          </section>
-
-          <section aria-labelledby="kamera-title">
+          <section aria-labelledby="kamera-title" className="mt-10">
             <h2 id="kamera-title" className="text-lead tracking-[-0.03em]">
-              Titik pantau
+              Kamera
             </h2>
-            <ul className="m-0 mt-4 flex list-none flex-col gap-0.5 p-0">
-              {per_camera.map((camera, i) => (
-                <motion.li
-                  key={camera.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, ease: EASE, delay: 0.38 + i * 0.08 }}
-                >
-                  <CameraRow
+            <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+              {per_camera.map((camera) => (
+                <li key={camera.id}>
+                  <CameraCard
                     camera={camera}
                     latest={latestOf(camera)}
                     points={camera.status === "active" ? history[camera.id] : undefined}
@@ -148,11 +107,23 @@ export function OverviewPage() {
                     onFocus={() => setHighlight(camera.id)}
                     onBlur={() => setHighlight(null)}
                   />
-                </motion.li>
+                </li>
               ))}
             </ul>
           </section>
-        </div>
+
+          <section aria-labelledby="peta-title" className="mt-10">
+            <h2 id="peta-title" className="text-lead tracking-[-0.03em]">
+              Peta kamera
+            </h2>
+            <div className="mt-4">
+              <OverviewMap cameras={per_camera} highlight={highlight} />
+            </div>
+          </section>
+
+          <div className="mt-10">
+            <AlertPanel crowdedCount={crowdedCount} />
+          </div>
         </>
       )}
     </>
@@ -160,26 +131,67 @@ export function OverviewPage() {
 }
 
 /** The past hour across all cameras, from the summary's per-camera aggregates. */
-function HourAside({ cameras, lastEventAt, now }: { cameras: SummaryCamera[]; lastEventAt: number | null; now: number }) {
+function HourLine({ cameras, lastEventAt, now }: { cameras: SummaryCamera[]; lastEventAt: number | null; now: number }) {
   const hours = cameras.map((c) => c.last_hour).filter((h): h is NonNullable<typeof h> => h !== null);
   const average = hours.reduce((sum, h) => sum + h.avg_vehicle, 0);
   const peak = Math.max(0, ...hours.map((h) => h.max_vehicle));
   return (
-    <>
-      <p className="m-0">Data live masuk {formatAgo(lastEventAt, now)}</p>
-      {hours.length ? (
-        <p className="m-0">
-          Satu jam terakhir: rata-rata {formatDecimal(average)} kendaraan per frame gabungan, tertinggi{" "}
-          {formatInteger(peak)} di satu kamera
-        </p>
-      ) : (
-        <p className="m-0">Statistik satu jam terakhir belum tersedia.</p>
-      )}
-    </>
+    <p className="mt-1 mb-0 text-small text-muted">
+      Data live masuk {formatAgo(lastEventAt, now)} ·{" "}
+      {hours.length
+        ? `satu jam terakhir: rata-rata ${formatDecimal(average)} kendaraan per frame gabungan, tertinggi ${formatInteger(peak)} di satu kamera`
+        : "statistik satu jam terakhir belum tersedia"}
+    </p>
   );
 }
 
-type CameraRowProps = {
+/** At most three active alerts; the rest are one link away. */
+function ActiveAnomalies() {
+  const active = useAnomalies({ status: "active", page: 1, per_page: ANOMALY_LIMIT });
+  const items = active.data?.data ?? [];
+  const total = active.data?.meta.total ?? 0;
+
+  return (
+    <section aria-labelledby="anomali-title" className="mt-10">
+      <h2 id="anomali-title" className="text-lead tracking-[-0.03em]">
+        Anomali aktif
+      </h2>
+      {active.isPending ? (
+        <Loading>Memuat anomali…</Loading>
+      ) : active.isError ? (
+        <LoadError error={active.error} onRetry={() => void active.refetch()} />
+      ) : items.length === 0 ? (
+        <p className="mt-3 mb-0">Tidak ada anomali aktif.</p>
+      ) : (
+        <>
+          <ul className="m-0 mt-4 grid list-none gap-0.5 p-0">
+            {items.map((a) => (
+              <li key={a.id}>
+                <Link
+                  to={`/dasbor/anomali?status=active&kamera=${a.camera_id}`}
+                  className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-l-4 border-accent bg-surface px-4 py-3 hover:underline"
+                >
+                  <span className="font-medium">{ANOMALY_LABELS[a.type] ?? a.type}</span>
+                  <span>{a.camera_name ?? `Kamera ${a.camera_id}`}</span>
+                  <span className="text-small text-muted">sejak {formatClock(a.started_at)} WIB</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {total > ANOMALY_LIMIT ? (
+            <p className="mt-3 mb-0">
+              <Link to="/dasbor/anomali?status=active" className="underline underline-offset-4">
+                Lihat semua {formatInteger(total)} anomali aktif
+              </Link>
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+type CameraCardProps = {
   camera: SummaryCamera;
   latest: Latest | null;
   points: Point[] | undefined;
@@ -189,8 +201,12 @@ type CameraRowProps = {
   onBlur: () => void;
 };
 
-/** The whole row is the link to the camera; hovering it lights the camera's pin on the map. */
-function CameraRow({ camera, latest, points, threshold, crowded, onFocus, onBlur }: CameraRowProps) {
+/*
+ * The whole card links to the camera; hovering or focusing it lights the
+ * camera's pin on the map. Hover changes only the border, never the
+ * background: the red sparkline needs the plain surface for contrast.
+ */
+function CameraCard({ camera, latest, points, threshold, crowded, onFocus, onBlur }: CameraCardProps) {
   const counts = latest
     ? `${latest.car_count} mobil · ${latest.motorcycle_count} motor · ${latest.bus_count} bus · ${latest.truck_count} truk`
     : "Belum ada frame";
@@ -198,44 +214,35 @@ function CameraRow({ camera, latest, points, threshold, crowded, onFocus, onBlur
   return (
     <Link
       to={`/dasbor/kamera/${camera.id}`}
-      className="group grid grid-cols-[1fr_auto] gap-x-6 gap-y-3 bg-surface p-5 transition-colors duration-200 hover:bg-surface-2 focus-visible:bg-surface-2 lg:p-6"
+      className="group flex h-full flex-col gap-3 border-2 border-transparent bg-surface p-3 transition-colors duration-200 hover:border-accent focus-visible:border-accent"
       onPointerEnter={onFocus}
       onPointerLeave={onBlur}
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      <div>
-        <h3 className="text-lead tracking-[-0.03em]">{camera.name}</h3>
-        <p className="mt-1">{camera.location}</p>
+      <CameraFeed cameraId={camera.id} name={camera.name} active={camera.status === "active"} />
+      <div className="flex items-start justify-between gap-4 px-1">
+        <div className="min-w-0">
+          <h3 className="text-lead tracking-[-0.03em]">{camera.name}</h3>
+          <p className="mt-1 mb-0 text-small text-muted">{camera.location}</p>
+        </div>
+        <p className="m-0 shrink-0 text-right">
+          <span className="block text-head leading-[0.9] font-medium tracking-[-0.04em]" style={{ fontVariantNumeric: "tabular-nums" }}>
+            {latest ? <AnimatedNumber value={latest.total_vehicle} from={0} /> : "–"}
+          </span>
+          <span className="text-small">kendaraan</span>
+        </p>
       </div>
-      <p className="m-0 text-right">
-        <span className="block text-head leading-[0.9] font-medium tracking-[-0.04em]">
-          {latest ? <AnimatedNumber value={latest.total_vehicle} from={0} /> : "–"}
-        </span>
-        <span className="text-small">kendaraan</span>
-      </p>
-
-      <p className="col-span-2 m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
         <StreamStatus state={camera.status === "inactive" ? "stopped" : camera.stream_state} />
         {crowded ? <span className="bg-deep px-2 py-0.5 text-small font-medium text-deep-ink">Padat</span> : null}
-        <span>{counts}</span>
       </p>
+      <p className="m-0 px-1 text-small">{counts}</p>
       {camera.status === "active" ? (
-        <div className="col-span-2 text-accent">
+        <div className="mt-auto px-1 text-accent">
           <Sparkline points={points} threshold={threshold} height={36} label={`Kendaraan per frame di ${camera.name}, 60 detik terakhir`} />
         </div>
       ) : null}
-      <p className="col-span-2 m-0 flex items-center justify-between gap-4 text-small">
-        <span>
-          {latest ? `Frame ${formatClock(latest.timestamp)} WIB` : ""}
-          {camera.last_hour
-            ? ` · 1 jam: rata-rata ${formatDecimal(camera.last_hour.avg_vehicle)}, tertinggi ${formatInteger(camera.last_hour.max_vehicle)}`
-            : ""}
-        </span>
-        <span aria-hidden="true" className="text-lead transition-transform duration-300 ease-[var(--ease-out-quint)] group-hover:translate-x-1.5">
-          →
-        </span>
-      </p>
     </Link>
   );
 }

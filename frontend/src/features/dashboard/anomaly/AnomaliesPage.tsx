@@ -125,23 +125,44 @@ function Select({ label, value, onChange, options }: { label: string; value: str
   );
 }
 
+/** Closed: a thumbnail and the facts. Opened: the large photo, the message and the review form. */
 function AnomalyCard({ anomaly: a }: { anomaly: Anomaly }) {
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
+  const review = a.review;
+
   return (
-    <li className="grid gap-5 bg-surface p-4 lg:grid-cols-[minmax(0,420px)_1fr] lg:p-5">
+    <li className={`grid gap-4 bg-surface p-4 ${open ? "lg:grid-cols-[minmax(0,420px)_1fr] lg:p-5" : "grid-cols-[7rem_1fr] items-center sm:grid-cols-[9rem_1fr]"}`}>
       <AnomalyPhoto anomaly={a} />
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-lead tracking-[-0.03em]">{ANOMALY_LABELS[a.type] ?? a.type}</h2>
           <span className={`px-2 py-0.5 text-small font-medium ${a.status === "active" ? "bg-field text-field-ink" : "bg-surface-2"}`}>
             {a.status === "active" ? "Aktif" : "Selesai"}
+          </span>
+          <span className="text-small text-muted">
+            {review ? (review.verdict === "true" ? "✓ Ditandai benar" : "✕ Ditandai salah") : "Belum ditinjau"}
           </span>
         </div>
         <p className="m-0 text-small text-muted">
           {a.camera_name ?? `Kamera ${a.camera_id}`} · mulai {formatDateTime(a.started_at)}
           {a.ended_at ? `, selesai ${formatDateTime(a.ended_at)}` : ""} · {formatDuration(a.started_at, a.ended_at)}
         </p>
-        <p className="m-0 max-w-[70ch]">{a.message}</p>
-        <ReviewForm anomaly={a} />
+        {open ? (
+          <div id={detailId} className="mt-1 flex flex-1 flex-col gap-3">
+            <p className="m-0 max-w-[70ch]">{a.message}</p>
+            <ReviewForm anomaly={a} />
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className="btn-text -ml-2 self-start"
+          aria-expanded={open}
+          aria-controls={open ? detailId : undefined}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Tutup rincian" : review ? "Lihat rincian" : "Buka dan tinjau"}
+        </button>
       </div>
     </li>
   );

@@ -14,13 +14,13 @@ const DOT: Record<Tone, string> = {
 };
 
 /** `beat` changes on every live event; each change sends one ring out of the dot. */
-function Status({ tone, beat, children }: { tone: Tone; beat?: number | null; children: string }) {
+function Status({ tone, beat, labelClassName, children }: { tone: Tone; beat?: number | null; labelClassName?: string; children: string }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <span aria-hidden="true" className={`relative inline-block size-2.5 shrink-0 rounded-full ${DOT[tone]}`}>
         {beat ? <span key={beat} className={`pulse-ring ${DOT[tone]}`} /> : null}
       </span>
-      {children}
+      {labelClassName ? <span className={labelClassName}>{children}</span> : children}
     </span>
   );
 }
@@ -48,11 +48,14 @@ const CONNECTION: Record<StreamConnection | "idle", [Tone, string]> = {
   idle: ["idle", "Belum tersambung"],
 };
 
-/** This browser's live feed from the server. */
-export function ConnectionStatus({ connection, beat }: { connection: StreamConnection | "idle"; beat?: number | null }) {
+/**
+ * This browser's live feed from the server. `labelClassName` can hide the word
+ * visually (e.g. "max-sm:sr-only") while screen readers still hear it.
+ */
+export function ConnectionStatus({ connection, beat, labelClassName }: { connection: StreamConnection | "idle"; beat?: number | null; labelClassName?: string }) {
   const [tone, label] = CONNECTION[connection];
   return (
-    <Status tone={tone} beat={connection === "open" ? beat : null}>
+    <Status tone={tone} beat={connection === "open" ? beat : null} labelClassName={labelClassName}>
       {label}
     </Status>
   );

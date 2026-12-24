@@ -15,7 +15,7 @@ export function OverviewMap({ cameras, highlight }: { cameras: SummaryCamera[]; 
 
   if (located.length === 0) {
     return (
-      <div className="flex aspect-square items-center bg-surface p-6 lg:aspect-auto lg:flex-1 lg:min-h-[480px]">
+      <div className="flex h-[320px] items-center bg-surface p-6 lg:h-[420px]">
         <p>Belum ada kamera dengan koordinat. Admin dapat mengisinya di Kelola kamera.</p>
       </div>
     );
@@ -30,7 +30,7 @@ export function OverviewMap({ cameras, highlight }: { cameras: SummaryCamera[]; 
   ];
 
   return (
-    <div data-ui className="relative aspect-square w-full overflow-hidden bg-surface lg:aspect-auto lg:flex-1 lg:min-h-[480px]">
+    <div data-ui className="relative h-[320px] w-full overflow-hidden bg-surface lg:h-[420px]">
       <MapContainer bounds={bounds} scrollWheelZoom={false} className="city-map !absolute inset-0" aria-label="Peta lokasi kamera">
         <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} />
         {located.map((camera) => (

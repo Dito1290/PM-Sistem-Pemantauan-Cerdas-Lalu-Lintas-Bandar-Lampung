@@ -15,6 +15,8 @@ const TYPES = [
 ] as const;
 
 const DIRECTIONS = ["in", "out"] as const;
+/** Display words only; the API keeps "in" / "out". */
+const DIRECTION_LABEL = { in: "Masuk", out: "Keluar" } as const;
 const sum = (rows: VolumeRow[], key: (typeof TYPES)[number]["key"]) => rows.reduce((n, r) => n + r[key], 0);
 
 /**
@@ -71,7 +73,7 @@ export function VolumeSection({ cameraId, now }: { cameraId: number; now: number
                   {series.map((s) => (
                     <tr key={s.key}>
                       <td>{s.name}</td>
-                      <td>{s.direction.toUpperCase()}</td>
+                      <td>{DIRECTION_LABEL[s.direction]}</td>
                       {TYPES.map((t) => (
                         <td key={t.key} className={t.key === "total" ? "num font-medium" : "num"}>{formatInteger(sum(s.rows, t.key))}</td>
                       ))}
@@ -88,7 +90,7 @@ export function VolumeSection({ cameraId, now }: { cameraId: number; now: number
               <select id={`${ids}-line`} className="field-input bg-ground" value={active.key} onChange={(e) => setChosen(e.target.value)}>
                 {series.map((s) => (
                   <option key={s.key} value={s.key}>
-                    {s.name}, {s.direction.toUpperCase()}
+                    {s.name}, {DIRECTION_LABEL[s.direction]}
                   </option>
                 ))}
               </select>
@@ -97,7 +99,7 @@ export function VolumeSection({ cameraId, now }: { cameraId: number; now: number
               <ColumnChart
                 key={active.key}
                 columns={volumeColumns(active.rows, now)}
-                ariaLabel={`Kendaraan per jam, ${active.name} arah ${active.direction.toUpperCase()}, 24 jam terakhir`}
+                ariaLabel={`Kendaraan per jam, ${active.name} arah ${DIRECTION_LABEL[active.direction].toLowerCase()}, 24 jam terakhir`}
                 formatValue={formatInteger}
                 tickEvery={2}
                 height={300}

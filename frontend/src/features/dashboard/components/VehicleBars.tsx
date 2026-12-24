@@ -1,7 +1,7 @@
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import type { FrameCounts } from "@/lib/api";
 
-const CLASSES: { key: keyof Omit<FrameCounts, "total_vehicle">; label: string }[] = [
+export const CLASSES: { key: keyof Omit<FrameCounts, "total_vehicle">; label: string }[] = [
   { key: "car_count", label: "Mobil" },
   { key: "motorcycle_count", label: "Motor" },
   { key: "bus_count", label: "Bus" },
