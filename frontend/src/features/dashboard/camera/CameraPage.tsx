@@ -94,8 +94,8 @@ export function CameraPage() {
             <p className="m-0">{frame ? `Frame pukul ${formatClock(frame.timestamp)} WIB` : "Belum ada frame"}</p>
             {info.stream?.last_frame_at ? <p className="m-0">Frame masuk {formatAgo(info.stream.last_frame_at, now)}</p> : null}
             {info.status === "active" ? (
-              <div className="mt-4 max-w-[560px]">
-                <p className="m-0 mb-2 flex flex-wrap items-center gap-x-3 text-small">
+              <div className="mt-4 max-w-[560px] text-accent">
+                <p className="m-0 mb-2 flex flex-wrap items-center gap-x-3 text-small text-muted">
                   60 detik terakhir
                   {isCrowded(frame?.total_vehicle, alert) ? (
                     <span className="bg-deep px-2 py-0.5 font-medium text-deep-ink">Padat, batas {alert.threshold}</span>
@@ -149,7 +149,7 @@ export function CameraPage() {
                 <p className="py-4">Belum ada frame dalam satu jam terakhir.</p>
               ) : (
                 <div data-ui className="max-h-[300px] overflow-auto">
-                  <table className="data-table min-w-[480px]">
+                  <table className="data-table min-w-[400px]">
                     <thead className="sticky top-0 bg-surface">
                       <tr>
                         <th scope="col">Waktu (WIB)</th>

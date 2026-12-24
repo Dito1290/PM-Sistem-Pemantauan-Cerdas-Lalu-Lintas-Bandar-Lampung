@@ -24,7 +24,7 @@ export const useSummary = () => useQuery({ queryKey: keys.summary, queryFn: api.
 export const useCameras = () => useQuery({ queryKey: keys.cameras, queryFn: api.cameras });
 
 export const useCamera = (id: number) =>
-  useQuery({ queryKey: keys.camera(id), queryFn: () => api.camera(id), enabled: isCameraId(id) });
+  useQuery({ queryKey: keys.camera(id), queryFn: () => api.camera(id), enabled: isCameraId(id), refetchInterval: 5_000 });
 
 /** The current hour and the 23 before it. */
 export function lastDayWindow(now = Date.now()) {

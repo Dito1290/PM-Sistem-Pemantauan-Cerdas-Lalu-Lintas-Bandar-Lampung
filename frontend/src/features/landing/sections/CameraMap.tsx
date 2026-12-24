@@ -132,7 +132,7 @@ export function CameraMap() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Link
             to={`/masuk?kamera=${camera.id}`}
-            className="flex h-[60px] items-center bg-ink px-5 text-accent-ink transition-transform active:translate-y-px lg:h-[72px]"
+            className="flex h-[60px] items-center bg-accent px-5 text-accent-ink transition-transform active:translate-y-px lg:h-[72px]"
           >
             Pantau kamera ini
           </Link>

@@ -114,7 +114,7 @@ export function Capabilities() {
             {["AD", "OP", "OP"].map((initials, i) => (
               <span
                 key={i}
-                className={`-ml-[0.3em] flex size-[2.2em] items-center justify-center rounded-full font-medium ${i === 0 ? "bg-ink text-accent-ink" : "bg-surface-2 text-ink"}`}
+                className={`-ml-[0.3em] flex size-[2.2em] items-center justify-center rounded-full font-medium ${i === 0 ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink"}`}
                 style={{ boxShadow: "0 0 0 0.14em var(--color-surface)" }}
               >
                 {initials}

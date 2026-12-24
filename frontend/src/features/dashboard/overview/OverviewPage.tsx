@@ -221,7 +221,7 @@ function CameraRow({ camera, latest, points, threshold, crowded, onFocus, onBlur
         <span>{counts}</span>
       </p>
       {camera.status === "active" ? (
-        <div className="col-span-2">
+        <div className="col-span-2 text-accent">
           <Sparkline points={points} threshold={threshold} height={36} label={`Kendaraan per frame di ${camera.name}, 60 detik terakhir`} />
         </div>
       ) : null}

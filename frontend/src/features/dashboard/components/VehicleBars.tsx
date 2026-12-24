@@ -13,7 +13,7 @@ const CLASSES: { key: keyof Omit<FrameCounts, "total_vehicle">; label: string }[
  * vehicle type, named and counted on the row, so identity never rests on
  * colour. Bar length is the type's share of the frame.
  */
-export function VehicleBars({ counts }: { counts: FrameCounts | null }) {
+export function VehicleBars({ counts, barClassName = "bg-current" }: { counts: FrameCounts | null; barClassName?: string }) {
   const total = counts?.total_vehicle ?? 0;
   return (
     <dl className="m-0 grid w-full max-w-[560px] grid-cols-[4.5rem_1fr_3rem] items-center gap-x-4 gap-y-2.5">
@@ -25,7 +25,7 @@ export function VehicleBars({ counts }: { counts: FrameCounts | null }) {
             <dt>{label}</dt>
             <dd className="m-0 h-3" aria-hidden="true">
               <span
-                className={`block h-full bg-current transition-[width] duration-700 ease-[var(--ease-out-quint)] ${value > 0 ? "min-w-[3px]" : ""}`}
+                className={`block h-full ${barClassName} transition-[width] duration-700 ease-[var(--ease-out-quint)] ${value > 0 ? "min-w-[3px]" : ""}`}
                 style={{ width: `${share * 100}%` }}
               />
             </dd>

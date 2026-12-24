@@ -93,7 +93,7 @@ export function ColumnChart({ columns, ariaLabel, formatValue, formatTick = form
                   />
                 ) : null}
                 {i === peakIndex && peak > 0 ? (
-                  <text className="fade-late" x={x + barWidth / 2} y={y(peak) - 8} textAnchor="middle" fontSize={12} fontWeight={500} fill="var(--color-deep)">
+                  <text className="fade-late" x={x + barWidth / 2} y={y(peak) - 8} textAnchor="middle" fontSize={12} fontWeight={500} fill="var(--color-ink)">
                     {formatValue(peak)}
                   </text>
                 ) : null}

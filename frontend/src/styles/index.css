@@ -6,11 +6,11 @@
  * Components reference these tokens only, through the Tailwind theme below.
  */
 @theme {
-  --color-ground: #e2e2e2;
-  --color-surface: #d6d6d6;
-  --color-surface-2: #bdb6b6;
-  --color-ink: #7d0c14;
-  --color-muted: #6e3a3f;
+  --color-ground: #f5f5f6;
+  --color-surface: #ffffff;
+  --color-surface-2: #e8e4e5;
+  --color-ink: #1d1517;
+  --color-muted: #62575a;
   --color-accent: #7d0c14;
   --color-accent-ink: #f0eded;
   --color-field: #7d0c14;
@@ -20,8 +20,8 @@
 
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
 
-  --text-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
-  --text-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --text-small: 0.875rem;
+  --text-body: 1.0625rem;
   --text-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
   --text-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
   --text-display: clamp(3.25rem, 6.4vw, 6.25rem);
@@ -41,7 +41,7 @@
   --color-surface-2: #3a2c2e;
   --color-ink: #f0e4e5;
   --color-muted: #c4aeb0;
-  --color-accent: #a8131f;
+  --color-accent: #c8323c;
   --color-accent-ink: #f7eeee;
   --color-deep: #0d0606;
   --color-deep-ink: #f0e4e5;
@@ -66,9 +66,9 @@
   }
 
   h1, h2, h3 {
-    font-weight: 500;
-    letter-spacing: -0.05em;
-    line-height: 0.9;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 0.95;
     text-wrap: balance;
   }
 
@@ -262,7 +262,8 @@
   background: var(--color-surface);
   font-family: var(--font-sans);
 }
-.city-map .leaflet-control-attribution {
+/* .leaflet-container lifts this over leaflet.css, which loads later with its white background. */
+.city-map.leaflet-container .leaflet-control-attribution {
   background: var(--color-ground);
   color: var(--color-ink);
   font-size: 11px;
@@ -278,7 +279,7 @@
   filter: grayscale(1) invert(1) brightness(0.8) contrast(0.95);
 }
 .camera-pin {
-  color: var(--color-ink);
+  color: var(--color-accent);
   transition: transform 200ms var(--ease-out-quint);
   transform-origin: 50% 100%;
   /* `translate` is its own property, so the drop never fights the active scale. */

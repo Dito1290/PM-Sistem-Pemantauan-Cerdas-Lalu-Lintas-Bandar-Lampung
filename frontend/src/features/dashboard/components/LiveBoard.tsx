@@ -28,7 +28,7 @@ type LiveBoardProps = {
 };
 
 /*
- * The red board at the top of every dashboard screen, the control-room
+ * The board at the top of every dashboard screen, the control-room
  * version of the landing hero: the live figure on the left, the WIB clock and
  * the Siger holding the city on the right.
  */
@@ -36,7 +36,7 @@ export function LiveBoard({ title, subtitle, counts, totalLabel, aside, media }:
   const now = useNow();
 
   return (
-    <section aria-labelledby="board-title" className="bleed relative overflow-hidden bg-field text-field-ink">
+    <section aria-labelledby="board-title" className="bleed relative overflow-hidden bg-surface text-ink">
       <div className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
         <div className="pt-10 pb-12 lg:pt-14 lg:pb-16">
           <motion.div {...rise(0)}>
@@ -54,8 +54,8 @@ export function LiveBoard({ title, subtitle, counts, totalLabel, aside, media }:
           </motion.p>
 
           <motion.div {...rise(2)} className="mt-8">
-            <VehicleBars counts={counts} />
-            <p className="mt-4 text-small">Dihitung per frame, bukan jumlah kendaraan unik yang lewat.</p>
+            <VehicleBars counts={counts} barClassName="bg-accent" />
+            <p className="mt-4 text-small text-muted">Dihitung per frame, bukan jumlah kendaraan unik yang lewat.</p>
           </motion.div>
         </div>
 
