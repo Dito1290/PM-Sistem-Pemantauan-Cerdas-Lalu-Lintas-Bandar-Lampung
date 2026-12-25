@@ -3,7 +3,7 @@
  * without a connection. It never caches /api: traffic numbers must be live or
  * absent, never stale.
  */
-const CACHE = "citysight-v1";
+const CACHE = "citysight-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/siger.svg", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {

@@ -1,79 +1,10 @@
 /**
- * Geometry of the Siger, the crown of Lampung: a crescent band carrying nine
- * leaf-shaped peaks, the centre one tallest. The band tapers to a point at
- * both ends and every peak stands inside the band, so the outline is clean
- * at any size. Everything with character on the site is cut from this shape.
+ * The Siger, crown of Lampung, in a 200 × 120 box. Copied from
+ * public/brand/siger-kecil.svg (simple, for small sizes) and siger.svg
+ * (detailed, for large sizes); keep them in step.
  */
-export const SIGER_WIDTH = 1000;
-export const SIGER_HEIGHT = 600;
+export const SIGER_VIEWBOX = "0 0 200 120";
 
-const PEAKS = 9;
-const CENTER = SIGER_WIDTH / 2;
-const TIP_X = 20; // where the crescent ends meet, at both sides
-const HALF_SPAN = CENTER - TIP_X;
-const TIP_Y = 300;
+export const SIGER_SMALL = "M9 40C15 47 21 51 21 60C21 49.2 29.5 45.6 33 36C36.5 44 44.5 47 44.5 56C44.5 44.8 52.5 41 56 31C59.5 39 67 42 67 51C67 38.4 74.5 34.2 78 23C81.5 31.4 89 34.5 89 44C89 27.8 96.5 22.4 100 8C103.5 22.4 111 27.8 111 44C111 34.5 118.5 31.4 122 23C125.5 34.2 133 38.4 133 51C133 42 140.5 39 144 31C147.5 41 155.5 44.8 155.5 56C155.5 47 163.5 44 167 36C170.5 45.6 179 49.2 179 60C179 51 185 47 191 40C190 56 184 71 172 80Q100 108 28 80C16 71 10 56 9 40ZM31 87Q100 114 169 87C165 95 160 101 152 104Q100 120 48 104C40 101 35 95 31 87Z";
 
-// Both edges of the band meet at the tips and dip in the middle.
-const depth = (x: number) => 1 - ((x - CENTER) / HALF_SPAN) ** 2;
-const topEdge = (x: number) => TIP_Y + 170 * depth(x);
-const bottomEdge = (x: number) => TIP_Y + 292 * depth(x);
-
-type Point = [number, number];
-type Peak = { left: Point; apex: Point; right: Point; leftCtrl: Point; rightCtrl: Point };
-
-function peaks(): Peak[] {
-  const first = 100;
-  const last = SIGER_WIDTH - 100;
-  const spacing = (last - first) / (PEAKS - 1);
-  const halfBase = spacing * 0.47;
-
-  return Array.from({ length: PEAKS }, (_, i) => {
-    const x = first + i * spacing;
-    const distance = Math.abs(i - (PEAKS - 1) / 2) / ((PEAKS - 1) / 2); // 0 centre, 1 edge
-    const height = 430 - distance * 230;
-    // A slight outward lean that keeps every apex above its own base.
-    const lean = (x - CENTER) * 0.06;
-    const left: Point = [x - halfBase, topEdge(x - halfBase)];
-    const right: Point = [x + halfBase, topEdge(x + halfBase)];
-    const apex: Point = [x + lean, topEdge(x) - height];
-    // Control points sit low and wide, so each side bulges like a leaf.
-    const leftCtrl: Point = [left[0] + (apex[0] - left[0]) * 0.08, left[1] - (left[1] - apex[1]) * 0.62];
-    const rightCtrl: Point = [right[0] + (apex[0] - right[0]) * 0.08, right[1] - (right[1] - apex[1]) * 0.62];
-    return { left, apex, right, leftCtrl, rightCtrl };
-  });
-}
-
-function build(scaleX: number, scaleY: number): string {
-  const digits = scaleX === 1 ? 1 : 5;
-  const p = ([x, y]: Point) => `${(x * scaleX).toFixed(digits)} ${(y * scaleY).toFixed(digits)}`;
-  const along = (edge: (x: number) => number, from: number, to: number, steps: number) =>
-    Array.from({ length: steps }, (_, i) => {
-      const x = from + ((to - from) * (i + 1)) / steps;
-      return `L ${p([x, edge(x)])}`;
-    });
-
-  const all = peaks();
-  const rightTip = SIGER_WIDTH - TIP_X;
-  const parts: string[] = [`M ${p([TIP_X, TIP_Y])}`];
-
-  // Underside of the crescent, left tip to right tip.
-  parts.push(...along(bottomEdge, TIP_X, rightTip, 32));
-
-  // Top edge back to the left, rising into each peak on the way.
-  parts.push(...along(topEdge, rightTip, all[PEAKS - 1].right[0], 3));
-  for (const peak of [...all].reverse()) {
-    parts.push(`L ${p(peak.right)}`);
-    parts.push(`Q ${p(peak.rightCtrl)} ${p(peak.apex)}`);
-    parts.push(`Q ${p(peak.leftCtrl)} ${p(peak.left)}`);
-  }
-  parts.push(...along(topEdge, all[0].left[0], TIP_X, 3));
-  parts.push("Z");
-
-  return parts.join(" ");
-}
-
-/** Path in a 1000 × 600 box, for inline SVG. */
-export const sigerPath = build(1, 1);
-
-/** Same path normalised to 0–1, for clipPathUnits="objectBoundingBox" masks. */
-export const sigerPathUnit = build(1 / SIGER_WIDTH, 1 / SIGER_HEIGHT);
+export const SIGER_LARGE = "M9 40C15 47 21 51 21 60C21 49.2 29.5 45.6 33 36C36.5 44 44.5 47 44.5 56C44.5 44.8 52.5 41 56 31C59.5 39 67 42 67 51C67 38.4 74.5 34.2 78 23C81.5 31.4 89 34.5 89 44C89 27.8 96.5 22.4 100 8C103.5 22.4 111 27.8 111 44C111 34.5 118.5 31.4 122 23C125.5 34.2 133 38.4 133 51C133 42 140.5 39 144 31C147.5 41 155.5 44.8 155.5 56C155.5 47 163.5 44 167 36C170.5 45.6 179 49.2 179 60C179 51 185 47 191 40C190 56 184 71 172 80Q100 108 28 80C16 71 10 56 9 40ZM33 53c1 5 3.6 9 3.6 14q0 6.0 -3.6 6.0q-3.6 0 -3.6 -6.0c0 -5 2.6 -9 3.6 -14ZM56 48c1 7.5 3.6 13.5 3.6 21q0 9.0 -3.6 9.0q-3.6 0 -3.6 -9.0c0 -7.5 2.6 -13.5 3.6 -21ZM78 40c1 10.2 3.6 18.4 3.6 28.7q0 12.3 -3.6 12.3q-3.6 0 -3.6 -12.3c0 -10.2 2.6 -18.4 3.6 -28.7ZM100 25c1 14.8 3.6 26.6 3.6 41.3q0 17.7 -3.6 17.7q-3.6 0 -3.6 -17.7c0 -14.8 2.6 -26.6 3.6 -41.3ZM122 40c1 10.2 3.6 18.4 3.6 28.7q0 12.3 -3.6 12.3q-3.6 0 -3.6 -12.3c0 -10.2 2.6 -18.4 3.6 -28.7ZM144 48c1 7.5 3.6 13.5 3.6 21q0 9.0 -3.6 9.0q-3.6 0 -3.6 -9.0c0 -7.5 2.6 -13.5 3.6 -21ZM167 53c1 5 3.6 9 3.6 14q0 6.0 -3.6 6.0q-3.6 0 -3.6 -6.0c0 -5 2.6 -9 3.6 -14ZM31 87Q100 114 169 87C165 95 160 101 152 104Q100 120 48 104C40 101 35 95 31 87ZM53.3 101.8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0ZM68 104.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0ZM82.8 105.9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0ZM97.5 106.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0ZM112.2 105.9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0ZM127 104.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0ZM141.7 101.8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z";

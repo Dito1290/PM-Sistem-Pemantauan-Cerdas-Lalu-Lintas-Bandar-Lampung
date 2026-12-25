@@ -17,6 +17,8 @@
   --color-field-ink: #f0eded;
   --color-deep: #3d0a0e;
   --color-deep-ink: #f0e4e5;
+  /* Tapis gold: only for the tapis band and the Siger on a dark ground. */
+  --color-gold: #d9a53a;
 
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
 
@@ -31,9 +33,8 @@
 }
 
 /*
- * Dark theme for the dashboard (a control room at night). Set on the
- * dashboard's root element only, so the public landing page keeps its look.
- * The red board and the Siger stay red; grey paper turns to near-black.
+ * Dark theme (a control room at night), set by useTheme on each page's root
+ * element. The red board and the Siger stay red; grey paper turns to near-black.
  */
 [data-theme="dark"] {
   --color-ground: #161011;
@@ -89,73 +90,18 @@
 }
 
 @layer components {
-  /*
-   * The Siger's centre peak, cut into the top edge of every primary action.
-   * --cut sets the peak height; em keeps it in proportion to the label.
-   */
-  .siger-cut {
-    --cut: 0.45em;
-    padding-top: var(--cut);
-    clip-path: polygon(
-      0 var(--cut),
-      calc(50% - var(--cut) * 1.3) var(--cut),
-      50% 0,
-      calc(50% + var(--cut) * 1.3) var(--cut),
-      100% var(--cut),
-      100% 100%,
-      0 100%
-    );
-    transition: transform 160ms var(--ease-out-quint), background-color 160ms;
-  }
-  .siger-cut:hover { transform: translateY(-2px); }
-  .siger-cut:active { transform: translateY(1px); }
+  /* Tapis woven band, repeated: 44px high across, 44px wide down. */
+  .tapis-x { height: 44px; background: var(--color-deep) url("/brand/tapis.svg") repeat-x left center / auto 44px; }
+  .tapis-y { width: 44px; background: var(--color-deep) url("/brand/tapis-y.svg") repeat-y center top / 44px auto; }
 
   /* Gutter shared by every section. */
   .page-x {
     padding-inline: clamp(1rem, 2.2vw, 2rem);
   }
 
-  /* Range input for the frame calculator (a real form control). */
-  .range {
-    appearance: none;
-    width: 100%;
-    height: 44px;
-    background: transparent;
-    cursor: pointer;
-  }
-  .range::-webkit-slider-runnable-track {
-    height: 6px;
-    background: color-mix(in srgb, var(--color-field-ink) 35%, transparent);
-  }
-  .range::-moz-range-track {
-    height: 6px;
-    background: color-mix(in srgb, var(--color-field-ink) 35%, transparent);
-  }
-  .range::-webkit-slider-thumb {
-    appearance: none;
-    width: 28px;
-    height: 28px;
-    margin-top: -11px;
-    border-radius: 50%;
-    background: var(--color-field-ink);
-    transition: transform 150ms var(--ease-out-quint);
-  }
-  .range::-moz-range-thumb {
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--color-field-ink);
-  }
-  .range:active::-webkit-slider-thumb { transform: scale(1.15); }
-  @media (pointer: coarse) {
-    .range::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -19px; }
-    .range::-moz-range-thumb { width: 44px; height: 44px; }
-  }
-
   /*
    * Application controls (login and dashboard). One button height, square
-   * corners; only the primary action carries the Siger cut.
+   * corners, one shape for every button.
    */
   .btn {
     display: inline-flex;
@@ -232,6 +178,7 @@
     transform-origin: 50% 100%;
     animation: col-grow 700ms var(--ease-out-quint) backwards;
   }
+  .fade-in { animation: fade-in 300ms ease-out; }
   .fade-late { animation: fade-in 400ms ease-out 650ms backwards; }
 
   /* One ring per live event, restarted by remounting it. */
@@ -309,6 +256,10 @@
   padding: 12px;
   text-align: center;
   color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }
 
 @media (prefers-reduced-motion: reduce) {

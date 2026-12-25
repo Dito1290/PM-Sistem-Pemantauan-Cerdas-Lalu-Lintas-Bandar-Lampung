@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DEMO_MODE } from "@/lib/api";
 import type { VehicleCounts } from "../data/cameras";
 
 // Matches FRAME_INTERVAL_SECONDS (1 fps): polling faster only refetches the same frame.
@@ -30,12 +31,13 @@ type ApiCamera = {
 /**
  * Real cameras from GET /api/public/cameras, keyed by name (the landing data's
  * `code`, e.g. "CAM-01"): database ids differ between installations.
- * Empty while the backend is unreachable, so the page falls back to samples.
+ * Empty while the backend is unreachable, and always in demo mode (no backend).
  */
 export function usePublicCameras(): Map<string, PublicCamera> {
   const [cameras, setCameras] = useState(() => new Map<string, PublicCamera>());
 
   useEffect(() => {
+    if (DEMO_MODE) return;
     let cancelled = false;
     const load = async () => {
       try {

@@ -1,34 +1,20 @@
-/** Found pictures used on the landing page. Each one is credited in the footer. */
+/** Found pictures used on the site. Each one is credited in the landing footer. */
 export type Credit = { title: string; creator: string; license: string; page: string; usedFor: string };
 
 export const CREDITS: Credit[] = [
   {
-    title: "Bandar Lampung",
-    creator: "22Kartika",
-    license: "CC BY-SA 3.0",
-    page: "https://commons.wikimedia.org/wiki/File:Bandar_Lampung.JPG",
-    usedFor: "siger di pembuka dan dasbor (dipotong 5:3)",
-  },
-  {
-    title: "Portrait view of Bandar Lampung, Lampung (29 December 2019)",
+    title: "Skyline of Bandar Lampung from Bukit Randu Hotel, 29 December 2019 (1)",
     creator: "Firzafp",
     license: "CC BY-SA 4.0",
-    page: "https://commons.wikimedia.org/wiki/File:Portrait_view_of_Bandar_Lampung,_Lampung_(29_December_2019).jpg",
-    usedFor: "halaman masuk (dipotong 9:16)",
+    page: "https://commons.wikimedia.org/wiki/File:Skyline_of_Bandar_Lampung_from_Bukit_Randu_Hotel,_29_December_2019_(1).jpg",
+    usedFor: "panorama di beranda (diperkecil)",
   },
   {
-    title: "Jalan Pangeran Antasari - Bandar Lampung",
+    title: "Pangeran Antasari-Gajah Mada Flyover, Jalan Pangeran Antasari - Bandar Lampung, LP (29 December 2019)",
     creator: "Firzafp",
     license: "CC BY-SA 4.0",
-    page: "https://commons.wikimedia.org/w/index.php?curid=90502945",
-    usedFor: "bagian tentang",
-  },
-  {
-    title: "Ground Level View of Jalan Teknika Selatan",
-    creator: "Joaquim Baeta",
-    license: "CC BY 4.0",
-    page: "https://commons.wikimedia.org/wiki/File:Ground_Level_View_of_Jalan_Teknika_Selatan.webm",
-    usedFor: "rekaman contoh di cara kerja",
+    page: "https://commons.wikimedia.org/wiki/File:Pangeran_Antasari-Gajah_Mada_Flyover,_Jalan_Pangeran_Antasari_-_Bandar_Lampung,_LP_(29_December_2019).jpg",
+    usedFor: "halaman masuk (diperkecil, pelat nomor diburamkan)",
   },
   {
     title: "Jalan Raden Intan - Bandar Lampung",

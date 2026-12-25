@@ -111,7 +111,7 @@ function ManageCameras() {
             Kamera aktif langsung dibaca model. Kamera yang dihapus disembunyikan, riwayat deteksinya tetap tersimpan.
           </p>
         </div>
-        <button type="button" className="btn btn-primary siger-cut" onClick={() => { setNotice(null); setEditing({ mode: "create" }); }}>
+        <button type="button" className="btn btn-primary" onClick={() => { setNotice(null); setEditing({ mode: "create" }); }}>
           Tambah kamera
         </button>
       </section>

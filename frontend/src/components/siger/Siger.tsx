@@ -1,20 +1,20 @@
 import type { SVGProps } from "react";
-import { SIGER_HEIGHT, SIGER_WIDTH, sigerPath } from "./sigerPath";
+import { SIGER_LARGE, SIGER_SMALL, SIGER_VIEWBOX } from "./sigerPath";
 
-type SigerProps = SVGProps<SVGSVGElement> & { title?: string };
+type SigerProps = SVGProps<SVGSVGElement> & { title?: string; size?: "small" | "large" };
 
-/** The Siger as a flat filled shape. Colour comes from `currentColor`. */
-export function Siger({ title, ...props }: SigerProps) {
+/** The Siger as a flat shape. Colour comes from `currentColor`; "large" adds the inner detail. */
+export function Siger({ title, size = "small", ...props }: SigerProps) {
   return (
     <svg
-      viewBox={`0 0 ${SIGER_WIDTH} ${SIGER_HEIGHT}`}
+      viewBox={SIGER_VIEWBOX}
       fill="currentColor"
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
       {...props}
     >
       {title ? <title>{title}</title> : null}
-      <path d={sigerPath} />
+      <path fillRule="evenodd" d={size === "large" ? SIGER_LARGE : SIGER_SMALL} />
     </svg>
   );
 }

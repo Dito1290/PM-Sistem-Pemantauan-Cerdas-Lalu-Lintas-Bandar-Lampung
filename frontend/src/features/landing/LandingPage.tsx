@@ -1,35 +1,24 @@
-import Lenis from "lenis";
-import "lenis/dist/lenis.css";
-import { MotionConfig } from "motion/react";
-import { useEffect } from "react";
-import { Hero } from "./sections/Hero";
-import { CameraMap } from "./sections/CameraMap";
-import { Pipeline } from "./sections/Pipeline";
-import { Capabilities } from "./sections/Capabilities";
-import { FrameCalculator } from "./sections/FrameCalculator";
-import { About } from "./sections/About";
-import { Closing } from "./sections/Closing";
+import { useTheme } from "@/lib/theme";
+import { CameraHero } from "./sections/CameraHero";
+import { Faq } from "./sections/Faq";
+import { HowItWorks } from "./sections/HowItWorks";
+import { Panorama } from "./sections/Panorama";
 import { SiteFooter } from "./sections/SiteFooter";
+import { SiteHeader } from "./sections/SiteHeader";
 
 export function LandingPage() {
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const lenis = new Lenis({ autoRaf: true, anchors: true, lerp: 0.12 });
-    return () => lenis.destroy();
-  }, []);
+  const { theme, setTheme } = useTheme();
 
   return (
-    <MotionConfig reducedMotion="user">
+    <div data-theme={theme} className="min-h-svh bg-ground text-ink">
+      <SiteHeader theme={theme} onTheme={setTheme} />
       <main>
-        <Hero />
-        <CameraMap />
-        <Pipeline />
-        <Capabilities />
-        <FrameCalculator />
-        <About />
-        <Closing />
+        <CameraHero />
+        <HowItWorks />
+        <Panorama />
+        <Faq />
       </main>
       <SiteFooter />
-    </MotionConfig>
+    </div>
   );
 }

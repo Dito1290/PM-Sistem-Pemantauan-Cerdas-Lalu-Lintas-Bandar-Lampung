@@ -1,97 +1,69 @@
 import { Link } from "react-router-dom";
 import { Siger } from "@/components/siger/Siger";
 import { CREDITS } from "../data/credits";
-
-const COLUMNS = [
-  {
-    title: "Halaman",
-    links: [
-      { label: "Peta kamera", href: "#peta" },
-      { label: "Cara kerja", href: "#cara-kerja" },
-      { label: "Kemampuan", href: "#kemampuan" },
-      { label: "Tentang", href: "#tentang" },
-    ],
-  },
-  {
-    title: "Akses",
-    links: [
-      { label: "Masuk", to: "/masuk" },
-      { label: "Hitung frame", href: "#angka" },
-    ],
-  },
-  {
-    title: "Sumber",
-    links: [
-      { label: "Seribu Wajah", href: "https://seribuwajah.bandarlampungkota.go.id/map", external: true },
-      { label: "OpenStreetMap", href: "https://www.openstreetmap.org/copyright", external: true },
-    ],
-  },
-] as const;
+import { SECTION_LINKS } from "./SiteHeader";
 
 export function SiteFooter() {
   return (
-    <footer className="page-x bg-field pt-14 pb-6 text-field-ink lg:pt-20">
-      {/* The mark, built large: the Siger beside the name. */}
-      <div className="flex flex-col items-start gap-2 lg:flex-row lg:items-end lg:gap-[0.12em] lg:text-poster">
-        <Siger className="h-auto w-[40vw] lg:h-[0.72em] lg:w-auto" />
-        <p className="m-0 text-[18vw] leading-[0.8] font-medium tracking-[-0.06em] lg:text-[1em]">CitySight</p>
-      </div>
+    <>
+      <div className="tapis-x" aria-hidden="true" />
+      <footer className="page-x bg-deep py-12 text-deep-ink">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-6">
+            <Siger size="large" className="h-auto w-28 shrink-0 text-gold" />
+            <div>
+              <p className="m-0 text-[2rem] leading-none font-semibold tracking-[-0.03em]">Tabik pun.</p>
+              <p className="m-0 mt-2">CitySight, pemantau lalu lintas Kota Bandar Lampung</p>
+            </div>
+          </div>
 
-      <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-10 text-body lg:grid-cols-4 lg:gap-x-8">
-        {COLUMNS.map((column) => (
-          <nav key={column.title} aria-label={column.title}>
-            <h2 className="text-body font-medium tracking-normal">{column.title}</h2>
-            <ul className="mt-3 flex list-none flex-col gap-2 p-0">
-              {column.links.map((link) => (
-                <li key={link.label}>
-                  {"to" in link ? (
-                    <Link to={link.to} className="underline-offset-4 hover:underline">
-                      {link.label}
-                    </Link>
-                  ) : (
-                    <a
-                      href={link.href}
-                      className="underline-offset-4 hover:underline"
-                      {...("external" in link ? { target: "_blank", rel: "noreferrer" } : {})}
-                    >
-                      {link.label}
-                    </a>
-                  )}
+          <nav aria-label="Tautan kaki halaman">
+            <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
+              {SECTION_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <a href={href} className="underline-offset-4 hover:underline">
+                    {label}
+                  </a>
                 </li>
               ))}
+              <li>
+                <Link to="/masuk" className="underline-offset-4 hover:underline">
+                  Masuk
+                </Link>
+              </li>
+              <li>
+                <a href="https://seribuwajah.bandarlampungkota.go.id/map" target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">
+                  Seribu Wajah
+                </a>
+              </li>
             </ul>
           </nav>
-        ))}
-
-        <div className="col-span-2 lg:col-span-1">
-          <h2 className="text-body font-medium tracking-normal">Pengelola</h2>
-          <p className="mt-3">Dinas Komunikasi dan Informatika Kota Bandar Lampung</p>
-          <p className="mt-2">Proyek Mandiri, Semester 5. Sistem Pemantauan Cerdas Lalu Lintas berbasis deep learning.</p>
         </div>
-      </div>
 
-      <div className="mt-14 max-w-[110ch] text-small leading-relaxed">
-        <h2 className="text-small font-medium tracking-normal">Kredit foto</h2>
-        <p className="mt-2">
-          {CREDITS.map((credit, i) => (
-            <span key={credit.page}>
-              <a href={credit.page} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                “{credit.title}”
-              </a>{" "}
-              oleh {credit.creator}, {credit.license}, via Wikimedia Commons ({credit.usedFor})
-              {i < CREDITS.length - 1 ? ". " : "."}
-            </span>
-          ))}{" "}
-          Peta © OpenStreetMap contributors.
+        <p className="m-0 mt-10 text-small">
+          Proyek Mandiri mahasiswa Politeknik Negeri Lampung. Bukan situs resmi Pemerintah Kota Bandar Lampung.
         </p>
-      </div>
 
-      <div className="mt-10 flex items-center justify-between gap-4 text-small">
-        <p className="m-0">© 2026 CitySight Bandar Lampung</p>
-        <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="siger-cut bg-ground px-4 pb-2 text-ink">
-          Ke atas
-        </a>
-      </div>
-    </footer>
+        <details className="mt-6 border-t border-deep-ink/25 pt-4 text-small">
+          <summary className="cursor-pointer font-semibold">Kredit foto</summary>
+          <ul className="m-0 mt-3 flex list-none flex-col gap-1.5 p-0">
+            {CREDITS.map((credit) => (
+              <li key={credit.page}>
+                <a href={credit.page} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  “{credit.title}”
+                </a>{" "}
+                oleh {credit.creator}, {credit.license}, via Wikimedia Commons ({credit.usedFor}).
+              </li>
+            ))}
+            <li>Peta © OpenStreetMap contributors.</li>
+          </ul>
+        </details>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-small">
+          <p className="m-0">© 2026 CitySight Bandar Lampung</p>
+          <p className="m-0">Ragom Gawi</p>
+        </div>
+      </footer>
+    </>
   );
 }

@@ -85,7 +85,7 @@ export function OverviewPage() {
                 .
               </>
             ) : (
-              "Minta admin Diskominfo menambahkan kamera."
+              "Minta admin CitySight menambahkan kamera."
             )}
           </p>
         </section>

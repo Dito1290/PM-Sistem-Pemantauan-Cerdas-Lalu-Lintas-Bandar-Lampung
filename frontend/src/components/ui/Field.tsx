@@ -25,19 +25,35 @@ function FieldFrame({ id, label, hint, error, children }: FrameProps) {
 const describedBy = (id: string, error?: string, hint?: string) =>
   error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
-type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string };
+type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  hint?: string;
+  error?: string;
+  /** A small button drawn inside the field's right edge, e.g. show password. */
+  trailing?: ReactNode;
+};
 
-export function TextField({ label, hint, error, className = "", ...input }: TextFieldProps) {
+export function TextField({ label, hint, error, className = "", trailing, ...input }: TextFieldProps) {
   const id = useId();
+  const field = (
+    <input
+      id={id}
+      className={`field-input ${trailing ? "pr-14" : ""} ${className}`}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(id, error, hint)}
+      {...input}
+    />
+  );
   return (
     <FieldFrame id={id} label={label} hint={hint} error={error}>
-      <input
-        id={id}
-        className={`field-input ${className}`}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        {...input}
-      />
+      {trailing ? (
+        <div className="relative">
+          {field}
+          <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
+        </div>
+      ) : (
+        field
+      )}
     </FieldFrame>
   );
 }

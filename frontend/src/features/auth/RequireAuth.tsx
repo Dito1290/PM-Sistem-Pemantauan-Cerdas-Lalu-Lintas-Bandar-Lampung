@@ -30,7 +30,7 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
     <section className="py-16">
       <h1 className="text-head">Khusus admin</h1>
       <p className="mt-4 max-w-[48ch]">
-        Akun {user?.username} masuk sebagai operator. Pengelolaan kamera hanya bisa dilakukan oleh admin Diskominfo.
+        Akun {user?.username} masuk sebagai operator. Pengelolaan kamera hanya bisa dilakukan oleh admin CitySight.
       </p>
       <Link to="/dasbor" className="mt-6 inline-block underline underline-offset-4">
         Kembali ke ringkasan

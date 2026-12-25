@@ -1,53 +1,5 @@
 [
  {
-  "file": "media/jalan-pangeran-antasari-bandar-lampung-lp-29.jpg",
-  "media": "image",
-  "ref": "openverse:b8153596-e348-4866-a896-98c5afe0a989",
-  "title": "Jalan Pangeran Antasari - Bandar Lampung, LP (29 December 2019) (1)",
-  "creator": "Firzafp",
-  "creatorUrl": "https://commons.wikimedia.org/wiki/User:Firzafp",
-  "date": null,
-  "license": "CC BY-SA 4.0",
-  "licenseCode": "by-sa",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-  "creditRequired": true,
-  "page": "https://commons.wikimedia.org/w/index.php?curid=90502945",
-  "via": "Wikimedia Commons",
-  "image": "https://upload.wikimedia.org/wikipedia/commons/4/41/Jalan_Pangeran_Antasari_-_Bandar_Lampung%2C_LP_%2829_December_2019%29_%281%29.jpg",
-  "width": 1478,
-  "height": 2628,
-  "bytes": 3558375,
-  "credit": "\"Jalan Pangeran Antasari - Bandar Lampung, LP (29 December 2019) (1)\" by Firzafp, CC BY-SA 4.0, via Wikimedia Commons",
-  "notes": [
-   "Share-alike: an altered version (recoloured, combined with other pictures) must be shared under the same licence."
-  ],
-  "saved": "2026-10-27T07:09:02.194Z"
- },
- {
-  "file": "media/ground-level-view-of-jalan-teknika-selatan.webm",
-  "media": "video",
-  "poster": "assets/ground-level-view-of-jalan-teknika-selatan-poster.jpg",
-  "ref": "commons:160103149",
-  "title": "Ground Level View of Jalan Teknika Selatan",
-  "creator": "Joaquim Baeta",
-  "creatorUrl": null,
-  "date": "2022-08-09",
-  "license": "CC BY 4.0",
-  "licenseCode": "by",
-  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-  "creditRequired": true,
-  "page": "https://commons.wikimedia.org/wiki/File:Ground_Level_View_of_Jalan_Teknika_Selatan.webm",
-  "via": "Wikimedia Commons",
-  "video": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/26/Ground_Level_View_of_Jalan_Teknika_Selatan.webm/Ground_Level_View_of_Jalan_Teknika_Selatan.webm.480p.vp9.webm",
-  "width": 854,
-  "height": 480,
-  "duration": 22.7,
-  "bytes": 2522372,
-  "credit": "\"Ground Level View of Jalan Teknika Selatan\" by Joaquim Baeta, CC BY 4.0, via Wikimedia Commons",
-  "notes": [],
-  "saved": "2026-10-27T07:10:27.025Z"
- },
- {
   "file": "media/jalan-raden-intan-bandar-lampung.jpg",
   "media": "image",
   "title": "Jalan Raden Intan - Bandar Lampung, LP (1)",
@@ -98,42 +50,6 @@
   "credit": "\"Bundaran Tugu Adipura Bandar Lampung\" by Sakurai Midori, CC BY-SA 3.0, via Wikimedia Commons",
   "notes": [
    "Cropped to 16:9 and resized to 1920x1080; the crop is shared under the same licence."
-  ],
-  "saved": "2026-12-03"
- },
- {
-  "file": "media/bandar-lampung-teluk.jpg",
-  "media": "image",
-  "title": "Bandar Lampung",
-  "creator": "22Kartika",
-  "license": "CC BY-SA 3.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-  "creditRequired": true,
-  "page": "https://commons.wikimedia.org/wiki/File:Bandar_Lampung.JPG",
-  "via": "Wikimedia Commons",
-  "width": 2400,
-  "height": 1440,
-  "credit": "\"Bandar Lampung\" by 22Kartika, CC BY-SA 3.0, via Wikimedia Commons",
-  "notes": [
-   "Cropped and resized; the crop is shared under the same licence."
-  ],
-  "saved": "2026-12-03"
- },
- {
-  "file": "media/bandar-lampung-senja-portrait.jpg",
-  "media": "image",
-  "title": "Portrait view of Bandar Lampung, Lampung (29 December 2019)",
-  "creator": "Firzafp",
-  "license": "CC BY-SA 4.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-  "creditRequired": true,
-  "page": "https://commons.wikimedia.org/wiki/File:Portrait_view_of_Bandar_Lampung,_Lampung_(29_December_2019).jpg",
-  "via": "Wikimedia Commons",
-  "width": 1440,
-  "height": 2560,
-  "credit": "\"Portrait view of Bandar Lampung, Lampung (29 December 2019)\" by Firzafp, CC BY-SA 4.0, via Wikimedia Commons",
-  "notes": [
-   "Cropped and resized; the crop is shared under the same licence."
   ],
   "saved": "2026-12-03"
  }

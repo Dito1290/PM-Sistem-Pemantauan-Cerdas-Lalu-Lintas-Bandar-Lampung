@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { VehicleCounts } from "../data/cameras";
+import { DEMO_MODE } from "@/lib/api";
+import type { CameraSample, VehicleCounts } from "../data/cameras";
 
 const TICK_MS = 1400;
 
@@ -14,17 +15,17 @@ function vary(typical: VehicleCounts): VehicleCounts {
 }
 
 /**
- * Sample per-frame counts that move around a camera's typical traffic.
- * Stage 2 replaces this with the SSE feed from /api/stream/detections.
+ * Sample per-frame counts per camera that move around its typical traffic.
+ * Demo mode only: with a real backend this is null, so no made-up number ever shows.
  */
-export function useSampleCounts(typical: VehicleCounts): VehicleCounts {
-  const [counts, setCounts] = useState(typical);
+export function useSampleCounts(cameras: CameraSample[]): Map<number, VehicleCounts> | null {
+  const [counts, setCounts] = useState(() => (DEMO_MODE ? new Map(cameras.map((c) => [c.id, c.typical])) : null));
 
   useEffect(() => {
-    setCounts(typical);
-    const id = window.setInterval(() => setCounts(vary(typical)), TICK_MS);
+    if (!DEMO_MODE) return;
+    const id = window.setInterval(() => setCounts(new Map(cameras.map((c) => [c.id, vary(c.typical)]))), TICK_MS);
     return () => window.clearInterval(id);
-  }, [typical]);
+  }, [cameras]);
 
   return counts;
 }
