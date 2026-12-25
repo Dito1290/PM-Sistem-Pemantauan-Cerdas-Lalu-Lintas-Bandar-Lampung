@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Link } from "react-router-dom";
+import { GoogleMapsLink } from "@/components/map/GoogleMapsLink";
 import { DEMO_MODE } from "@/lib/api";
 import { demoFrame } from "@/lib/demoMedia";
 import { formatClock, formatDayTime, formatInteger } from "@/lib/format";
@@ -152,6 +153,7 @@ function CameraCard({
       <figcaption className="mt-2 text-small">
         <span className="font-semibold">{camera.name}</span>
         <span className="text-muted">{DEMO_MODE ? " · foto contoh, bukan gambar kamera" : pending ? "" : active ? " · diperbarui beberapa detik sekali" : " · tidak aktif"}</span>
+        <GoogleMapsLink name={camera.name} lat={camera.lat} lng={camera.lng} className="mt-1 block w-fit" />
       </figcaption>
     </figure>
   );

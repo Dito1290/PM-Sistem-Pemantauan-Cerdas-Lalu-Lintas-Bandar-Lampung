@@ -202,11 +202,8 @@
 /*
  * Leaflet overrides. Unlayered on purpose: leaflet.css is unlayered, and
  * unlayered rules beat anything inside @layer whatever the specificity.
- * Grey the basemap so the oxblood markers are the only colour.
+ * Light theme shows OpenStreetMap in its own colours; dark greys and inverts it.
  */
-.city-map .leaflet-tile-pane {
-  filter: grayscale(1) contrast(1.05) brightness(0.97);
-}
 .city-map.leaflet-container {
   background: var(--color-surface);
   font-family: var(--font-sans);
@@ -229,6 +226,12 @@
 }
 .camera-pin {
   color: var(--color-accent);
+  /* White outline drawn under the fill, so the Siger stays clear on the coloured map. */
+  stroke: white;
+  stroke-width: 10px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  overflow: visible;
   transition: transform 200ms var(--ease-out-quint);
   transform-origin: 50% 100%;
   /* `translate` is its own property, so the drop never fights the active scale. */

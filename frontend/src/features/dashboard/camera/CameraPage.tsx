@@ -18,6 +18,7 @@ import { ReportSection } from "./ReportSection";
 import { VolumeSection } from "./VolumeSection";
 import { dailyColumns, hourlyColumns } from "./columns";
 import { streetName } from "@/features/landing/data/cameras";
+import { GoogleMapsLink } from "@/components/map/GoogleMapsLink";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -89,6 +90,7 @@ export function CameraPage() {
           </h1>
           <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>{info.location}</span>
+            <GoogleMapsLink name={streetName(info.name)} lat={info.latitude} lng={info.longitude} />
             <StreamStatus state={info.status === "inactive" ? "stopped" : info.stream?.state} />
             <span>{info.status === "active" ? "Aktif" : "Nonaktif"}</span>
           </p>
