@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { useAuth } from "@/features/auth/AuthProvider";
 import type { FrameCounts, SummaryCamera } from "@/lib/api";
-import { formatAgo, formatClock, formatDecimal, formatInteger } from "@/lib/format";
+import { formatAgo, formatClock, formatDayTime, formatDecimal, formatInteger } from "@/lib/format";
+import { isFresh } from "@/lib/fresh";
 import { useNow } from "@/lib/useNow";
 import { ANOMALY_LABELS } from "../anomaly/labels";
 import { CameraFeed } from "../components/CameraFeed";
@@ -49,8 +50,14 @@ export function OverviewPage() {
 
   const { cameras, per_camera } = summary.data;
   // A live event is newer than the summary; until one arrives, the summary's last frame stands in.
-  const latestOf = (camera: SummaryCamera): Latest | null => live[camera.id] ?? camera.latest_detection;
-  const total = per_camera.reduce((sum, camera) => add(sum, latestOf(camera) ?? EMPTY), EMPTY);
+  const lastOf = (camera: SummaryCamera): Latest | null => live[camera.id] ?? camera.latest_detection;
+  // Only a frame from the last 2 minutes counts as "now"; an older one is shown as last seen.
+  const latestOf = (camera: SummaryCamera): Latest | null => {
+    const frame = lastOf(camera);
+    return frame && isFresh(frame.timestamp, now) ? frame : null;
+  };
+  const fresh = per_camera.map(latestOf).filter((f): f is Latest => f !== null);
+  const total = fresh.reduce((sum, frame) => add(sum, frame), EMPTY);
   const crowded = (camera: SummaryCamera) => camera.status === "active" && isCrowded(latestOf(camera)?.total_vehicle, alert);
   const crowdedCount = per_camera.filter(crowded).length;
 
@@ -66,7 +73,7 @@ export function OverviewPage() {
             <HourLine cameras={per_camera} lastEventAt={lastEventAt} now={now} />
           </>
         }
-        counts={per_camera.length ? total : null}
+        counts={fresh.length ? total : null}
         totalLabel="kendaraan terlihat saat ini di semua kamera"
       />
 
@@ -101,6 +108,7 @@ export function OverviewPage() {
                   <CameraCard
                     camera={camera}
                     latest={latestOf(camera)}
+                    lastSeen={lastOf(camera)?.timestamp ?? null}
                     points={camera.status === "active" ? history[camera.id] : undefined}
                     threshold={alert.threshold}
                     crowded={crowded(camera)}
@@ -194,6 +202,7 @@ function ActiveAnomalies() {
 type CameraCardProps = {
   camera: SummaryCamera;
   latest: Latest | null;
+  lastSeen: string | null;
   points: Point[] | undefined;
   threshold: number | null;
   crowded: boolean;
@@ -206,10 +215,12 @@ type CameraCardProps = {
  * camera's pin on the map. Hover changes only the border, never the
  * background: the red sparkline needs the plain surface for contrast.
  */
-function CameraCard({ camera, latest, points, threshold, crowded, onFocus, onBlur }: CameraCardProps) {
+function CameraCard({ camera, latest, lastSeen, points, threshold, crowded, onFocus, onBlur }: CameraCardProps) {
   const counts = latest
     ? `${latest.car_count} mobil · ${latest.motorcycle_count} motor · ${latest.bus_count} bus · ${latest.truck_count} truk`
-    : "Belum ada frame";
+    : lastSeen
+      ? `Terakhir terlihat ${formatDayTime(lastSeen)} WIB`
+      : "Belum ada frame";
 
   return (
     <Link
@@ -220,7 +231,7 @@ function CameraCard({ camera, latest, points, threshold, crowded, onFocus, onBlu
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      <CameraFeed cameraId={camera.id} name={camera.name} active={camera.status === "active"} />
+      <CameraFeed cameraId={camera.id} name={camera.name} active={camera.status === "active"} stale={!latest} />
       <div className="flex items-start justify-between gap-4 px-1">
         <div className="min-w-0">
           <h3 className="text-lead tracking-[-0.03em]">{camera.name}</h3>

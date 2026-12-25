@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { ApiError } from "@/lib/api";
-import { formatAgo, formatClock, formatInteger } from "@/lib/format";
+import { formatAgo, formatClock, formatDayTime, formatInteger } from "@/lib/format";
+import { isFresh } from "@/lib/fresh";
 import { useNow } from "@/lib/useNow";
 import { CameraFeed } from "../components/CameraFeed";
 import { VehicleBars } from "../components/VehicleBars";
@@ -70,7 +71,9 @@ export function CameraPage() {
 
   const info = camera.data;
   // The live feed wins; until it speaks, the newest stored frame stands in.
-  const frame = latest[id] ?? detections.data?.[0] ?? null;
+  const last = latest[id] ?? detections.data?.[0] ?? null;
+  // Older than 2 minutes is not "now": no number, only when it was last seen.
+  const frame = last && isFresh(last.timestamp, now) ? last : null;
 
   return (
     <>
@@ -91,7 +94,7 @@ export function CameraPage() {
 
         <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-3">
           <motion.div className="lg:col-span-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE }}>
-            <CameraFeed cameraId={info.id} name={info.name} active={info.status === "active"} />
+            <CameraFeed cameraId={info.id} name={info.name} active={info.status === "active"} stale={!frame} />
           </motion.div>
 
           <motion.div
@@ -109,7 +112,11 @@ export function CameraPage() {
             <VehicleBars counts={frame} barClassName="bg-accent" />
             <div className="flex flex-col gap-1 text-small">
               <p className="m-0">
-                {frame ? `Frame pukul ${formatClock(frame.timestamp)} WIB` : "Belum ada frame"}
+                {frame
+                  ? `Frame pukul ${formatClock(frame.timestamp)} WIB`
+                  : last
+                    ? `Terakhir terlihat ${formatDayTime(last.timestamp)} WIB`
+                    : "Belum ada frame"}
                 {info.stream?.last_frame_at ? ` · masuk ${formatAgo(info.stream.last_frame_at, now)}` : ""}
               </p>
               <p className="m-0 text-muted">Dihitung per frame, bukan jumlah kendaraan unik yang lewat.</p>

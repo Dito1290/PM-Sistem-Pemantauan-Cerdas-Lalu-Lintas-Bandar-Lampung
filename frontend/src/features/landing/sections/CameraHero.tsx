@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Ref } from "
 import { Link } from "react-router-dom";
 import { DEMO_MODE } from "@/lib/api";
 import { demoFrame } from "@/lib/demoMedia";
-import { formatClock, formatInteger } from "@/lib/format";
+import { formatClock, formatDayTime, formatInteger } from "@/lib/format";
+import { isFresh } from "@/lib/fresh";
+import { useNow } from "@/lib/useNow";
 import { CAMERAS, VEHICLE_LABELS, type CameraSample, type VehicleCounts } from "../data/cameras";
 import { usePublicCameras, type PublicCamera } from "../hooks/usePublicCameras";
 import { useSampleCounts } from "../hooks/useSampleCounts";
@@ -19,10 +21,19 @@ export function CameraHero() {
   const camera = CAMERAS.find((c) => c.id === activeId) ?? CAMERAS[0];
   const live = usePublicCameras();
   const samples = useSampleCounts(CAMERAS);
-  // Demo mode shows sample numbers; a real backend shows its numbers or nothing.
-  const countsOf = (c: CameraSample) => (samples ? samples.get(c.id) ?? null : live.get(c.code)?.counts ?? null);
+  // Re-checks staleness when the poll brings nothing new.
+  const now = useNow(10_000);
+  // Active = sending frames with a detection from the last 2 minutes. Demo cameras are always active.
+  const activeOf = (c: CameraSample) => {
+    const pc = live?.get(c.code);
+    return DEMO_MODE || Boolean(pc?.hasFrame && isFresh(pc.timestamp, now));
+  };
+  // Demo mode shows sample numbers; a real backend shows fresh numbers or nothing.
+  const countsOf = (c: CameraSample) => (samples ? samples.get(c.id) ?? null : activeOf(c) ? live?.get(c.code)?.counts ?? null : null);
   const counts = countsOf(camera);
-  const real = live.get(camera.code);
+  const real = live?.get(camera.code);
+  const pending = live === null;
+  const active = activeOf(camera);
 
   const panel = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
@@ -71,7 +82,7 @@ export function CameraHero() {
           </Link>
         </div>
 
-        <CameraCard ref={card} camera={camera} live={real} />
+        <CameraCard ref={card} camera={camera} live={real} active={active} pending={pending} />
 
         <div className="relative isolate h-[320px] bg-surface-2 lg:absolute lg:inset-0 lg:h-auto">
           <Suspense fallback={null}>
@@ -80,17 +91,43 @@ export function CameraHero() {
         </div>
       </div>
 
-      <Counts camera={camera} counts={counts} timestamp={real?.counts ? real.timestamp : null} />
+      <Counts camera={camera} counts={counts} timestamp={real?.timestamp ?? null} active={active} pending={pending} />
     </section>
   );
 }
 
 /** The selected camera's picture: bottom right over the map on a desktop, under the choices on a phone. */
-function CameraCard({ ref, camera, live }: { ref: Ref<HTMLElement>; camera: CameraSample; live?: PublicCamera }) {
-  const [broken, setBroken] = useState(false);
+function CameraCard({
+  ref,
+  camera,
+  live,
+  active,
+  pending,
+}: {
+  ref: Ref<HTMLElement>;
+  camera: CameraSample;
+  live?: PublicCamera;
+  active: boolean;
+  pending: boolean;
+}) {
   // MJPEG: one connection, the server pushes each frame and the browser swaps them without flicker.
-  const src = DEMO_MODE ? demoFrame(camera.id) : live?.hasFrame ? `/api/public/cameras/${live.id}/stream.mjpg` : null;
-  useEffect(() => setBroken(false), [src]);
+  const src = DEMO_MODE ? demoFrame(camera.id) : active && live ? `/api/public/cameras/${live.id}/stream.mjpg` : null;
+  // Status belongs to one src: a new camera drops the old picture at once and shows "loading" until its first frame.
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  // Coming back to a camera reopens its stream: "loading" again until the first frame.
+  const [shown, setShown] = useState(src);
+  if (shown !== src) {
+    setShown(src);
+    setLoaded(null);
+  }
+  const state = src && failed === src ? "broken" : src && loaded === src ? "ready" : "loading";
+  // A failed stream gets another try after 30 s; the camera may be back by then.
+  useEffect(() => {
+    if (!failed) return;
+    const id = window.setTimeout(() => setFailed(null), 30_000);
+    return () => window.clearTimeout(id);
+  }, [failed]);
 
   return (
     <figure
@@ -98,41 +135,68 @@ function CameraCard({ ref, camera, live }: { ref: Ref<HTMLElement>; camera: Came
       aria-live="polite"
       className="page-x relative z-10 m-0 lg:absolute lg:right-6 lg:bottom-10 lg:w-[320px] lg:border lg:border-surface-2 lg:bg-surface lg:p-2"
     >
-      {src && !broken ? (
-        <img src={src} alt={`Gambar terbaru ${camera.name}`} onError={() => setBroken(true)} className="aspect-video w-full bg-surface-2 object-cover" />
-      ) : (
-        <div className="grid aspect-video w-full place-items-center bg-surface-2 p-4 text-center text-small text-muted">
-          {live ? "Menunggu gambar berikutnya dari kamera…" : "Belum ada gambar dari kamera ini."}
-        </div>
-      )}
+      <div className="relative aspect-video w-full overflow-hidden bg-surface-2">
+        {src && state !== "broken" ? (
+          <img
+            key={src}
+            src={src}
+            alt={`Gambar terbaru ${camera.name}`}
+            onLoad={() => setLoaded(src)}
+            onError={() => setFailed(src)}
+            className={`h-full w-full object-cover ${state === "ready" ? "" : "invisible"}`}
+          />
+        ) : null}
+        {!src || state !== "ready" ? (
+          <p className="absolute inset-0 m-0 grid place-items-center p-4 text-center text-small text-muted">
+            {pending || (src && state === "loading") ? "Memuat gambar kamera…" : "Kamera sedang tidak mengirim gambar"}
+          </p>
+        ) : null}
+      </div>
       <figcaption className="mt-2 text-small">
         <span className="font-semibold">{camera.name}</span>
-        <span className="text-muted">{DEMO_MODE ? " · foto contoh, bukan gambar kamera" : " · langsung"}</span>
+        <span className="text-muted">{DEMO_MODE ? " · foto contoh, bukan gambar kamera" : pending ? "" : active ? " · langsung" : " · tidak aktif"}</span>
       </figcaption>
     </figure>
   );
 }
 
-function Counts({ camera, counts, timestamp }: { camera: CameraSample; counts: VehicleCounts | null; timestamp: string | null }) {
+function Counts({
+  camera,
+  counts,
+  timestamp,
+  active,
+  pending,
+}: {
+  camera: CameraSample;
+  counts: VehicleCounts | null;
+  timestamp: string | null;
+  active: boolean;
+  pending: boolean;
+}) {
+  const status = DEMO_MODE
+    ? "Terlihat saat ini, angka contoh"
+    : pending
+      ? "Memuat data kamera…"
+      : active && timestamp
+      ? `Terlihat pukul ${formatClock(timestamp)} WIB`
+      : timestamp
+        ? `Terakhir terlihat ${formatDayTime(timestamp)} WIB`
+        : "Belum ada data dari kamera ini.";
   return (
     <div className="grid grid-cols-2 border-t border-surface-2 lg:grid-cols-[1.25fr_repeat(4,1fr)]" aria-live="polite">
       <div className="page-x col-span-2 py-4 lg:col-span-1 lg:py-5">
         <p className="m-0 font-semibold">{camera.name}</p>
-        <p className="m-0 text-small text-muted">
-          {!counts ? "Belum ada data dari kamera ini." : DEMO_MODE ? "Terlihat saat ini, angka contoh" : timestamp ? `Terlihat pukul ${formatClock(timestamp)} WIB` : "Terlihat saat ini"}
-        </p>
+        <p className="m-0 text-small text-muted">{status}</p>
       </div>
-      {counts
-        ? KINDS.map((kind) => (
-            <div key={kind} className="flex items-center gap-3 border-t border-surface-2 px-4 py-4 odd:border-l lg:border-t-0 lg:border-l lg:px-6 lg:py-5">
-              <VehicleIcon kind={kind} className="h-7 w-12 shrink-0 text-accent" />
-              <p className="m-0 leading-tight">
-                <span className="block text-[1.75rem] font-semibold tabular-nums">{formatInteger(counts[kind])}</span>
-                <span className="text-small text-muted">{VEHICLE_LABELS[kind].toLowerCase()}</span>
-              </p>
-            </div>
-          ))
-        : null}
+      {KINDS.map((kind) => (
+        <div key={kind} className="flex items-center gap-3 border-t border-surface-2 px-4 py-4 odd:border-l lg:border-t-0 lg:border-l lg:px-6 lg:py-5">
+          <VehicleIcon kind={kind} className="h-7 w-12 shrink-0 text-accent" />
+          <p className="m-0 leading-tight">
+            <span className="block text-[1.75rem] font-semibold tabular-nums">{counts ? formatInteger(counts[kind]) : "–"}</span>
+            <span className="text-small text-muted">{VEHICLE_LABELS[kind].toLowerCase()}</span>
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

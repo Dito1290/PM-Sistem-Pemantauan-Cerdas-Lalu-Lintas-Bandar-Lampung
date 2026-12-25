@@ -5,6 +5,7 @@ const TIME_ZONE = "Asia/Jakarta";
 const integer = new Intl.NumberFormat("id-ID");
 const oneDecimal = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const clock = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const dayTime = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const hourMinute = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 const shortDay = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, weekday: "short", day: "numeric" });
 const longDay = new Intl.DateTimeFormat("id-ID", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
@@ -15,6 +16,8 @@ export const formatDecimal = (n: number) => oneDecimal.format(n);
 
 /** "14.32.08" */
 export const formatClock = (iso: string | Date | number) => clock.format(new Date(iso));
+/** "17 Des, 08.38" */
+export const formatDayTime = (iso: string | Date) => dayTime.format(new Date(iso));
 /** "14.00" */
 export const formatHourMinute = (iso: string | Date) => hourMinute.format(new Date(iso));
 /** "14.00–15.00" for an hour bucket. */

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { DEMO_MODE } from "@/lib/api";
 import type { VehicleCounts } from "../data/cameras";
 
-// Matches FRAME_INTERVAL_SECONDS (1 fps): polling faster only refetches the same frame.
-const POLL_MS = 1_000;
+// The landing page only needs a recent number, not every frame.
+const POLL_MS = 2_000;
 
 export type PublicCamera = {
   id: number;
@@ -31,20 +31,25 @@ type ApiCamera = {
 /**
  * Real cameras from GET /api/public/cameras, keyed by name (the landing data's
  * `code`, e.g. "CAM-01"): database ids differ between installations.
- * Empty while the backend is unreachable, and always in demo mode (no backend).
+ * null until the first answer; empty when the backend is unreachable, and always in demo mode (no backend).
  */
-export function usePublicCameras(): Map<string, PublicCamera> {
-  const [cameras, setCameras] = useState(() => new Map<string, PublicCamera>());
+export function usePublicCameras(): Map<string, PublicCamera> | null {
+  const [cameras, setCameras] = useState<Map<string, PublicCamera> | null>(() => (DEMO_MODE ? new Map() : null));
 
   useEffect(() => {
     if (DEMO_MODE) return;
     let cancelled = false;
+    let timer: number | undefined;
+    let last = "";
     const load = async () => {
       try {
         const res = await fetch("/api/public/cameras");
-        if (!res.ok) return;
-        const body: { data: ApiCamera[] } = await res.json();
-        if (cancelled) return;
+        if (!res.ok) throw new Error(String(res.status));
+        const text = await res.text();
+        // Same answer as last time: keep the old Map so nothing re-renders.
+        if (cancelled || text === last) return;
+        last = text;
+        const body: { data: ApiCamera[] } = JSON.parse(text);
         setCameras(new Map(body.data.map((c) => [c.name, {
           id: c.id,
           name: c.name,
@@ -59,21 +64,26 @@ export function usePublicCameras(): Map<string, PublicCamera> {
           },
         }])));
       } catch {
-        // Backend offline: keep the last data (or the samples).
+        // Backend offline: keep the last data, or stop "loading" with none.
+        if (!cancelled) setCameras((current) => current ?? new Map());
       }
     };
-    load();
-    // A hidden tab keeps no one informed but would still pull a ~1 MB frame per poll.
-    const id = window.setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
+    // Poll only while the tab is visible; a hidden tab informs no one.
+    const sync = () => {
+      window.clearInterval(timer);
+      timer = undefined;
+      if (document.visibilityState !== "visible") return;
+      void load();
+      timer = window.setInterval(load, POLL_MS);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
     };
   }, []);
 
   return cameras;
-}
-
-export function frameUrl(camera: PublicCamera): string {
-  return `/api/public/cameras/${camera.id}/frame.jpg?t=${encodeURIComponent(camera.timestamp ?? "")}`;
 }

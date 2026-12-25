@@ -1,6 +1,6 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, type RefObject } from "react";
 import { MapContainer, Marker, TileLayer, ZoomControl, useMap } from "react-leaflet";
 import { cameraPin, OSM_ATTRIBUTION, OSM_TILES } from "@/components/map/cameraPin";
 import { CAMERAS, type CameraSample } from "../data/cameras";
@@ -50,7 +50,8 @@ function Follow({ camera, covers }: { camera: CameraSample; covers: Covers }) {
   return null;
 }
 
-export default function HeroMap({
+// memo: the camera poll re-renders the hero every few seconds; the map has no reason to follow.
+export default memo(function HeroMap({
   camera,
   onSelect,
   covers,
@@ -86,4 +87,4 @@ export default function HeroMap({
       <Follow camera={camera} covers={covers} />
     </MapContainer>
   );
-}
+});

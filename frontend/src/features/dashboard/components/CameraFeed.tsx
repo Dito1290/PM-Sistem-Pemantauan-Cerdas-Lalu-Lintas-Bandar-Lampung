@@ -6,6 +6,8 @@ type CameraFeedProps = {
   cameraId: number;
   name: string;
   active: boolean;
+  /** No detection for 2 minutes: the backend may still hold an old frame, so show none. */
+  stale?: boolean;
   className?: string;
 };
 
@@ -14,10 +16,10 @@ type CameraFeedProps = {
  * backend's MJPEG stream (GET /api/public/cameras/:id/stream.mjpg): one
  * connection, each new frame swapped in place without flicker.
  */
-export function CameraFeed({ cameraId, name, active, className = "" }: CameraFeedProps) {
+export function CameraFeed({ cameraId, name, active, stale = false, className = "" }: CameraFeedProps) {
   const [broken, setBroken] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const src = !active ? null : DEMO_MODE ? demoFrame(cameraId) : `/api/public/cameras/${cameraId}/stream.mjpg`;
+  const src = !active || stale ? null : DEMO_MODE ? demoFrame(cameraId) : `/api/public/cameras/${cameraId}/stream.mjpg`;
 
   useEffect(() => setBroken(false), [src]);
 
@@ -37,7 +39,7 @@ export function CameraFeed({ cameraId, name, active, className = "" }: CameraFee
         <img key={attempt} src={src} alt={`Gambar langsung kamera ${name}`} onError={() => setBroken(true)} className="h-full w-full object-cover" />
       ) : (
         <p className="m-0 flex h-full items-center justify-center p-4 text-center text-small text-muted">
-          {active ? "Menunggu gambar dari kamera…" : "Kamera nonaktif, tidak ada gambar."}
+          {active ? "Kamera sedang tidak mengirim gambar" : "Kamera nonaktif, tidak ada gambar."}
         </p>
       )}
       {src && !broken ? (

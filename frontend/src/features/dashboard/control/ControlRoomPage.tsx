@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { Siger } from "@/components/siger/Siger";
-import { formatClock, formatLongDate } from "@/lib/format";
+import { formatClock, formatDayTime, formatLongDate } from "@/lib/format";
+import { isFresh } from "@/lib/fresh";
 import { useNow } from "@/lib/useNow";
 import { CameraFeed } from "../components/CameraFeed";
 import { LoadError, Loading } from "../components/QueryState";
@@ -98,7 +99,9 @@ export function ControlRoomPage() {
           className="page-x m-0 grid flex-1 list-none grid-cols-1 content-start gap-x-8 gap-y-12 py-8 lg:grid-cols-3"
         >
           {cameras.map((camera, i) => {
-            const frame = latest[camera.id] ?? camera.latest_detection;
+            const last = latest[camera.id] ?? camera.latest_detection;
+            // Older than 2 minutes is not "now": no number, only when it was last seen.
+            const frame = last && isFresh(last.timestamp, now) ? last : null;
             const crowded = isCrowded(frame?.total_vehicle, alert);
             return (
               <li key={camera.id}>
@@ -116,13 +119,16 @@ export function ControlRoomPage() {
                     <h2 className="text-[clamp(1.75rem,2.6vw,2.75rem)] leading-tight">{camera.name}</h2>
                     <p className="mt-1 mb-0 opacity-80">{camera.location}</p>
                   </div>
-                  <CameraFeed cameraId={camera.id} name={camera.name} active />
+                  <CameraFeed cameraId={camera.id} name={camera.name} active stale={!frame} />
                   <p className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <span className="text-[clamp(4rem,7vw,8rem)] leading-[0.8] font-medium tracking-[-0.05em]" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {frame ? <AnimatedNumber value={frame.total_vehicle} /> : "–"}
                     </span>
                     <span className="max-w-[12ch] text-lead leading-tight">kendaraan terlihat saat ini</span>
                   </p>
+                  {!frame ? (
+                    <p className="m-0 -mt-2">{last ? `Terakhir terlihat ${formatDayTime(last.timestamp)} WIB` : "Belum ada frame"}</p>
+                  ) : null}
                   {crowded ? (
                     <p className="m-0 self-start bg-deep px-3 py-1 font-medium text-deep-ink">Padat · batas {alert.threshold} kendaraan per frame</p>
                   ) : null}
