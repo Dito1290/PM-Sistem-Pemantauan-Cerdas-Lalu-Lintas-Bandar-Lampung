@@ -17,6 +17,7 @@ import { ChartSection } from "./ChartSection";
 import { ReportSection } from "./ReportSection";
 import { VolumeSection } from "./VolumeSection";
 import { dailyColumns, hourlyColumns } from "./columns";
+import { streetName } from "@/features/landing/data/cameras";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -83,7 +84,8 @@ export function CameraPage() {
       <section aria-labelledby="board-title" className="bleed bg-surface pt-6 pb-8">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
           <h1 id="board-title" className="text-head">
-            {info.name}
+            {streetName(info.name)}
+            {streetName(info.name) !== info.name ? <span className="ml-3 align-middle text-small font-normal tracking-normal opacity-70">{info.name}</span> : null}
           </h1>
           <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>{info.location}</span>
@@ -94,7 +96,7 @@ export function CameraPage() {
 
         <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-3">
           <motion.div className="lg:col-span-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE }}>
-            <CameraFeed cameraId={info.id} name={info.name} active={info.status === "active"} stale={!frame} />
+            <CameraFeed cameraId={info.id} name={streetName(info.name)} active={info.status === "active"} stale={!frame} />
           </motion.div>
 
           <motion.div
@@ -129,7 +131,7 @@ export function CameraPage() {
                     <span className="bg-deep px-2 py-0.5 font-medium text-deep-ink">Padat, batas {alert.threshold}</span>
                   ) : null}
                 </p>
-                <Sparkline points={history[id]} threshold={alert.threshold} height={56} label={`Kendaraan per frame di ${info.name}, 60 detik terakhir`} />
+                <Sparkline points={history[id]} threshold={alert.threshold} height={56} label={`Kendaraan per frame di ${streetName(info.name)}, 60 detik terakhir`} />
               </div>
             ) : null}
           </motion.div>

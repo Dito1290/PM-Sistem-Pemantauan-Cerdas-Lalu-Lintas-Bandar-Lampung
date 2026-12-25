@@ -1,131 +1,114 @@
-import { useState, type ReactNode } from "react";
-import type { VehicleCounts } from "../data/cameras";
+import { useState } from "react";
+import { formatInteger } from "@/lib/format";
+import { VEHICLE_LABELS, type VehicleCounts } from "../data/cameras";
+import { SAMPLE_DETECTIONS } from "../data/detections";
 import { VehicleIcon } from "./icons";
 
 const STEPS = [
-  { title: "Kamera melihat jalan", text: "Gambar CCTV Seribu Wajah dibaca setiap detik." },
+  { title: "Kamera melihat jalan", text: "Gambar dari kamera jalan dibaca terus-menerus." },
   { title: "Model mengenali kendaraan", text: "Setiap kendaraan ditandai dan dibedakan jenisnya." },
-  { title: "Angka masuk laporan", text: "Jumlah per jam tersusun jadi grafik dan laporan untuk petugas." },
+  { title: "Angka masuk laporan", text: "Jumlah tiap jenis dicatat dan disusun jadi laporan per jam." },
 ];
 
-/** Three big lines on the left; hovering, focusing or clicking one swaps the drawing on the right. */
+const KINDS: (keyof VehicleCounts)[] = ["motorcycle", "car", "bus", "truck"];
+const label = (kind: keyof VehicleCounts) => VEHICLE_LABELS[kind].toLowerCase();
+
+// Counted from the boxes, so the numbers always match what the model found.
+const COUNTS = Object.fromEntries(KINDS.map((k) => [k, SAMPLE_DETECTIONS.filter((d) => d.kind === k).length])) as VehicleCounts;
+const SUMMARY = `${SAMPLE_DETECTIONS.length} kendaraan ditandai: ${KINDS.map((k) => `${COUNTS[k]} ${label(k)}`).join(", ")}.`;
+
+/** Three lines on the left; hovering, focusing or clicking one changes what the photo on the right shows. */
 export function HowItWorks() {
   const [active, setActive] = useState(0);
 
   return (
     <>
       <div className="tapis-x" aria-hidden="true" />
-      <section id="cara-kerja" aria-labelledby="cara-kerja-judul" className="grid scroll-mt-[112px] lg:grid-cols-2">
-        <div className="page-x flex flex-col justify-center bg-deep py-14 text-deep-ink lg:py-24">
+      <section id="cara-kerja" aria-labelledby="cara-kerja-judul" className="grid scroll-mt-[112px] lg:grid-cols-[5fr_7fr]">
+        <div className="page-x flex flex-col justify-center bg-deep py-12 text-deep-ink lg:py-16">
           <h2 id="cara-kerja-judul" className="sr-only">
             Cara kerja
           </h2>
-          <ol className="m-0 flex list-none flex-col items-start p-0">
+          <ol className="m-0 flex list-none flex-col gap-1 p-0">
             {STEPS.map((step, i) => (
               <li key={step.title}>
-              <button
-                type="button"
-                aria-pressed={active === i}
-                aria-controls="langkah-gambar"
-                onClick={() => setActive(i)}
-                onMouseEnter={() => setActive(i)}
-                onFocus={() => setActive(i)}
-                className={`py-1.5 text-left text-[clamp(1.75rem,1.2rem+1.8vw,2.75rem)] leading-tight font-semibold tracking-[-0.03em] transition-opacity ${
-                  active === i ? "opacity-100" : "opacity-60 hover:opacity-90"
-                }`}
-              >
-                {step.title}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={active === i}
+                  aria-controls="langkah-gambar"
+                  onClick={() => setActive(i)}
+                  onMouseEnter={() => setActive(i)}
+                  onFocus={() => setActive(i)}
+                  className={`border-l-4 py-1.5 pl-4 text-left text-[clamp(1.6rem,1.1rem+1.6vw,2.5rem)] leading-tight font-semibold tracking-[-0.03em] transition-opacity ${
+                    active === i ? "border-gold opacity-100" : "border-transparent opacity-60 hover:opacity-90"
+                  }`}
+                >
+                  {step.title}
+                </button>
               </li>
             ))}
           </ol>
-          <p className="mt-8 max-w-[44ch]" aria-live="polite">
+          <p className="mt-6 max-w-[44ch] pl-5" aria-live="polite">
             {STEPS[active].text}
           </p>
         </div>
 
-        <div
-          id="langkah-gambar"
-          className="grid place-items-center bg-field px-6 py-10 text-field-ink lg:px-12"
-        >
-          <svg key={active} viewBox="0 0 600 360" className="fade-in w-full max-w-[600px]" role="img" aria-label={STEPS[active].title}>
-            {DRAWINGS[active]}
-          </svg>
-        </div>
+        {/* 3:2 like the photo, never cropped, so the percent boxes stay on their vehicles. */}
+        <figure id="langkah-gambar" className="@container relative m-0 aspect-[3/2] w-full self-center overflow-hidden bg-deep">
+          <img
+            src="/brand/jalan-cctv-1280.webp"
+            srcSet="/brand/jalan-cctv-640.webp 640w, /brand/jalan-cctv-1280.webp 1280w"
+            sizes="(min-width: 1024px) 58vw, 100vw"
+            width={1280}
+            height={853}
+            loading="lazy"
+            decoding="async"
+            alt="Jalan raya dilihat dari atas seperti kamera CCTV, ramai mobil dan sepeda motor"
+            className="absolute inset-0 h-full w-full"
+          />
+
+          {active === 1 ? (
+            <div key="kotak" className="fade-in absolute inset-0" aria-hidden="true">
+              {SAMPLE_DETECTIONS.map((d, i) => (
+                <div
+                  key={i}
+                  className="absolute border-2 border-gold"
+                  style={{ left: `${d.x}%`, top: `${d.y}%`, width: `${d.w}%`, height: `${d.h}%` }}
+                >
+                  {d.label ? (
+                    <span
+                      className={`absolute -left-0.5 bg-gold px-1 text-[clamp(10px,1.6cqw,13px)] leading-[1.4] font-semibold text-deep ${
+                        d.label === "above" ? "bottom-full" : "-top-0.5"
+                      }`}
+                    >
+                      {label(d.kind)}
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {active === 1 ? <p className="sr-only">{SUMMARY}</p> : null}
+
+          {active === 2 ? (
+            <div key="angka" className="fade-in absolute inset-0 grid grid-cols-2 bg-black/65 pt-8">
+              {KINDS.map((kind) => (
+                <div key={kind} className="flex items-center justify-center gap-[3cqw] border-white/15 text-white odd:border-r [&:nth-child(-n+2)]:border-b">
+                  <VehicleIcon kind={kind} className="size-[12cqw] shrink-0 text-gold" />
+                  <p className="m-0 leading-none">
+                    <span className="block text-[clamp(1.75rem,7cqw,4rem)] font-semibold tabular-nums">{formatInteger(COUNTS[kind])}</span>
+                    <span className="text-[clamp(0.875rem,2.4cqw,1.125rem)]">{label(kind)}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          <figcaption className="absolute top-0 left-0 bg-deep px-2 py-1 text-[12px] text-deep-ink sm:text-small">
+            Foto contoh: Jl. Ahmad Yani, Surabaya. Nuril Ahsan, Unsplash
+          </figcaption>
+        </figure>
       </section>
     </>
   );
 }
-
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
-/** A vehicle drawing placed inside the illustration. */
-function Vehicle({ kind, x, y, w }: { kind: keyof VehicleCounts; x: number; y: number; w: number }) {
-  return <VehicleIcon kind={kind} x={x} y={y} width={w} height={(w * 24) / 40} strokeWidth={1.6} />;
-}
-
-function Box({ kind, label, x, y, w }: { kind: keyof VehicleCounts; label: string; x: number; y: number; w: number }) {
-  const h = (w * 24) / 40;
-  return (
-    <g>
-      <rect x={x - 8} y={y - 8} width={w + 16} height={h + 16} {...stroke} strokeWidth={2.5} />
-      <text x={x - 8} y={y - 16} fill="currentColor" fontSize="22" fontWeight="500">
-        {label}
-      </text>
-      <Vehicle kind={kind} x={x} y={y} w={w} />
-    </g>
-  );
-}
-
-const ROAD = (
-  <g {...stroke} strokeWidth={2.5}>
-    <path d="M20 230h560M20 340h560" />
-    <path d="M40 285h560" strokeDasharray="28 26" />
-  </g>
-);
-
-const DRAWINGS: ReactNode[] = [
-  // 1. A CCTV camera on a pole, looking down at the road.
-  <g key="kamera">
-    {ROAD}
-    <g {...stroke}>
-      <path d="M90 340V70M90 80h60" />
-      <path d="M150 62h76l14 14v20h-90z" />
-      <path d="M226 96l10 20" />
-      <path d="M240 90l330 140M200 110l150 120" strokeDasharray="6 10" strokeWidth={2} />
-    </g>
-    <Vehicle kind="car" x={380} y={240} w={110} />
-    <Vehicle kind="motorcycle" x={260} y={296} w={70} />
-  </g>,
-  // 2. Every vehicle in a labelled box.
-  <g key="deteksi">
-    {ROAD}
-    <Box kind="bus" label="bus" x={60} y={150} w={140} />
-    <Box kind="motorcycle" label="motor" x={260} y={186} w={80} />
-    <Box kind="car" label="mobil" x={410} y={170} w={120} />
-    <Box kind="truck" label="truk" x={140} y={262} w={120} />
-    <Box kind="motorcycle" label="motor" x={400} y={282} w={80} />
-  </g>,
-  // 3. The counts as a bar chart, clearly marked as sample numbers.
-  <g key="laporan">
-    <g {...stroke} strokeWidth={2.5}>
-      <path d="M70 40v270h480" />
-    </g>
-    {[
-      { label: "motor", h: 220 },
-      { label: "mobil", h: 130 },
-      { label: "bus", h: 40 },
-      { label: "truk", h: 60 },
-    ].map((bar, i) => (
-      <g key={bar.label}>
-        <rect x={110 + i * 110} y={310 - bar.h} width={70} height={bar.h} fill="currentColor" />
-        <text x={145 + i * 110} y={340} fill="currentColor" fontSize="22" textAnchor="middle">
-          {bar.label}
-        </text>
-      </g>
-    ))}
-    <text x={550} y={40} fill="currentColor" fontSize="22" textAnchor="end">
-      angka contoh
-    </text>
-  </g>,
-];

@@ -52,7 +52,7 @@ export function SiteFooter() {
                 <a href={credit.page} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                   “{credit.title}”
                 </a>{" "}
-                oleh {credit.creator}, {credit.license}, via Wikimedia Commons ({credit.usedFor}).
+                oleh {credit.creator}, {credit.license}, via {credit.via ?? "Wikimedia Commons"} ({credit.usedFor}).
               </li>
             ))}
             <li>Peta © OpenStreetMap contributors.</li>

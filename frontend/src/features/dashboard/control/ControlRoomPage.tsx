@@ -12,6 +12,7 @@ import { Sparkline } from "../components/Sparkline";
 import { VehicleBars } from "../components/VehicleBars";
 import { isCrowded, useLive } from "../live/LiveProvider";
 import { useSummary } from "../queries";
+import { streetName } from "@/features/landing/data/cameras";
 
 /*
  * The wall screen of the control room: every active camera side by side.
@@ -112,14 +113,17 @@ export function ControlRoomPage() {
                   to={`/dasbor/kamera/${camera.id}`}
                   tabIndex={i === tabStop ? 0 : -1}
                   onFocus={() => setFocusIndex(i)}
-                  aria-label={`${camera.name}, ${frame?.total_vehicle ?? "belum ada"} kendaraan terlihat saat ini${crowded ? ", padat" : ""}. Buka detail kamera`}
+                  aria-label={`${streetName(camera.name)}, ${frame?.total_vehicle ?? "belum ada"} kendaraan terlihat saat ini${crowded ? ", padat" : ""}. Buka detail kamera`}
                   className="flex h-full flex-col gap-5 p-2 outline-offset-4"
                 >
                   <div>
-                    <h2 className="text-[clamp(1.75rem,2.6vw,2.75rem)] leading-tight">{camera.name}</h2>
+                    <h2 className="text-[clamp(1.75rem,2.6vw,2.75rem)] leading-tight">
+                      {streetName(camera.name)}
+                      {streetName(camera.name) !== camera.name ? <span className="ml-3 align-middle text-small font-normal tracking-normal opacity-70">{camera.name}</span> : null}
+                    </h2>
                     <p className="mt-1 mb-0 opacity-80">{camera.location}</p>
                   </div>
-                  <CameraFeed cameraId={camera.id} name={camera.name} active stale={!frame} />
+                  <CameraFeed cameraId={camera.id} name={streetName(camera.name)} active stale={!frame} />
                   <p className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <span className="text-[clamp(4rem,7vw,8rem)] leading-[0.8] font-medium tracking-[-0.05em]" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {frame ? <AnimatedNumber value={frame.total_vehicle} /> : "–"}
@@ -135,7 +139,7 @@ export function ControlRoomPage() {
                   <VehicleBars counts={frame} />
                   <div className="mt-auto">
                     <p className="m-0 mb-2 text-small">60 detik terakhir</p>
-                    <Sparkline points={history[camera.id]} threshold={alert.threshold} height={56} label={`Kendaraan per frame di ${camera.name}, 60 detik terakhir`} />
+                    <Sparkline points={history[camera.id]} threshold={alert.threshold} height={56} label={`Kendaraan per frame di ${streetName(camera.name)}, 60 detik terakhir`} />
                   </div>
                 </Link>
               </li>

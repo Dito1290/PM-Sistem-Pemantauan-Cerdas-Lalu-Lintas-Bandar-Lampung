@@ -2,9 +2,33 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Siger } from "@/components/siger/Siger";
 import { TextField } from "@/components/ui/Field";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ApiError, DEMO_MODE } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "./AuthProvider";
+
+const line = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+function PersonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" {...line} aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" {...line} aria-hidden="true">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
+// 54px high, 1.5px border, 4px corners; focus draws a 2px accent ring inside, so nothing moves.
+const FIELD = "min-h-[54px] rounded border-[1.5px] border-muted bg-surface focus:border-transparent focus:bg-surface focus:outline-2 focus:-outline-offset-2 focus:outline-accent";
 
 function Eye({ open }: { open: boolean }) {
   return (
@@ -43,7 +67,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { theme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const target = destination(params);
 
   if (status === "signed-in") return <Navigate to={target} replace />;
@@ -66,38 +90,48 @@ export function LoginPage() {
   };
 
   return (
-    <div data-theme={theme} className="flex min-h-svh flex-col bg-surface text-ink lg:grid lg:grid-cols-[minmax(0,5fr)_44px_minmax(0,7fr)]">
-      <main className="page-x flex flex-1 flex-col py-6 lg:order-1 lg:py-8">
-        <Link to="/" className="flex items-center gap-2.5 self-start text-lead font-semibold tracking-[-0.03em]">
-          <Siger className="h-auto w-9 text-accent" />
-          CitySight
-        </Link>
+    <div
+      data-theme={theme}
+      className="flex min-h-svh flex-col gap-3 bg-ground p-3 text-ink lg:grid lg:h-svh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:p-4"
+    >
+      <main className="flex flex-col px-1 lg:order-1 lg:overflow-y-auto lg:px-6 lg:py-2">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="flex min-h-11 items-center gap-2 pr-2 hover:underline">
+            <svg viewBox="0 0 24 24" className="size-5" {...line} aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+            Beranda
+          </Link>
+          <ThemeToggle theme={theme} onChange={setTheme} />
+        </div>
 
-        <div className="mx-auto my-auto w-full max-w-[400px] py-10">
-          <h1 className="text-[clamp(2rem,1.5rem+1.6vw,2.75rem)]">Masuk ke dasbor</h1>
-          <p className="mt-3 text-muted">Pantau tiga titik jalan Bandar Lampung.</p>
+        <div className="mx-auto my-auto w-full max-w-[400px] py-5 lg:py-8 short:lg:py-3">
+          <p className="m-0 flex items-center gap-2.5 text-lead font-semibold tracking-[-0.03em]">
+            <Siger className={`h-auto w-11 ${theme === "dark" ? "text-gold" : "text-accent"}`} />
+            CitySight
+          </p>
+          <h1 className="mt-4 text-[clamp(1.9rem,1.5rem+1.2vw,2.5rem)] leading-[1.05] short:lg:mt-2">
+            Tabik pun,
+            <br />
+            selamat datang
+          </h1>
+          <p className="mt-2 text-muted">Masuk untuk memantau lalu lintas Bandar Lampung.</p>
 
           {reason ? (
-            <p role="status" className="mt-6 border-l-4 border-ink bg-surface-2 px-4 py-3">
+            <p role="status" className="mt-5 border-l-4 border-ink bg-surface-2 px-4 py-3">
               {reason === "expired"
                 ? "Sesi Anda sudah berakhir. Silakan masuk kembali."
                 : "Sesi Anda tidak berlaku lagi. Silakan masuk kembali."}
             </p>
           ) : null}
 
-          <form className="mt-6 flex flex-col gap-5" onSubmit={submit} noValidate>
-            {DEMO_MODE ? (
-              <p className="m-0 bg-surface-2 px-4 py-3 text-small">
-                Mode demo: masuk sebagai <strong className="font-medium">admin</strong> atau{" "}
-                <strong className="font-medium">operator</strong>, kata sandi <strong className="font-medium">citysight</strong>.
-              </p>
-            ) : null}
-
+          <form className="mt-5 flex flex-col gap-4 short:lg:mt-3 short:lg:gap-3" onSubmit={submit} noValidate>
             <TextField
               label="Nama pengguna atau email"
               name="username"
               autoComplete="username"
-              className="border border-muted bg-surface"
+              className={FIELD}
+              leading={<PersonIcon />}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus={!username}
@@ -107,7 +141,8 @@ export function LoginPage() {
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              className="border border-muted bg-surface"
+              className={FIELD}
+              leading={<LockIcon />}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoFocus={Boolean(username)}
@@ -126,40 +161,36 @@ export function LoginPage() {
             />
 
             {error ? (
-              <p role="alert" className="m-0 bg-deep px-4 py-3 text-deep-ink">
+              <p role="alert" className="m-0 rounded bg-deep px-4 py-3 text-deep-ink">
                 {error}
               </p>
             ) : null}
 
-            <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
-              {submitting ? "Memeriksa…" : "Masuk"}
+            <button type="submit" className="btn btn-primary min-h-[54px] w-full rounded" disabled={submitting}>
+              {submitting ? "Memeriksa…" : "Masuk ke dasbor"}
             </button>
-            <p className="m-0 text-small text-muted">Belum punya akun? Hubungi admin CitySight.</p>
           </form>
+
+          <p className="mt-4 mb-0 text-small text-muted">Belum punya akun? Hubungi admin CitySight.</p>
+
+          {DEMO_MODE ? (
+            <p className="mt-3 mb-0 rounded bg-surface-2 px-3 py-2 text-small">
+              Akun demo: <strong className="font-medium">admin</strong> atau <strong className="font-medium">operator</strong>, kata sandi{" "}
+              <strong className="font-medium">citysight</strong>
+            </p>
+          ) : null}
         </div>
 
-        <Link to="/" className="self-start underline underline-offset-4">
-          Kembali ke beranda
-        </Link>
+        <p className="m-0 pt-2 text-small text-muted">CitySight, Proyek Mandiri Politeknik Negeri Lampung</p>
       </main>
 
-      <div className="tapis-y hidden lg:order-2 lg:block" aria-hidden="true" />
-
-      {/* Phone: a 160px strip above the form. Desktop: the right column. */}
-      <figure className="relative order-first m-0 h-40 overflow-hidden bg-deep lg:order-3 lg:h-auto">
-        <img
-          src="/brand/flyover-1280.webp"
-          srcSet="/brand/flyover-640.webp 640w, /brand/flyover-1280.webp 1280w"
-          sizes="(min-width: 1024px) 58vw, 100vw"
-          width={1280}
-          height={2276}
-          alt="Flyover Antasari–Gajah Mada, Bandar Lampung, dengan lampu jalan bermahkota siger"
-          className="absolute inset-0 h-full w-full object-cover object-[50%_70%]"
-        />
-        <figcaption className="absolute bottom-0 left-0 bg-deep px-3 py-1.5 text-small text-deep-ink">
-          <span className="max-sm:hidden">Flyover Antasari–Gajah Mada. </span>Foto: Firzafp, CC BY-SA 4.0
-        </figcaption>
-      </figure>
+      <img
+        src="/brand/senja-bandar-lampung.svg"
+        alt="Ilustrasi Bandar Lampung saat senja: Tugu Adipura, Teluk Lampung, dan kamera lalu lintas"
+        width={900}
+        height={1040}
+        className="order-first h-[170px] w-full rounded-lg object-cover object-[50%_42%] lg:order-2 lg:h-full lg:object-center"
+      />
     </div>
   );
 }

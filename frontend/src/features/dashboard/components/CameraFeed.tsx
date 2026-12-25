@@ -43,7 +43,7 @@ export function CameraFeed({ cameraId, name, active, stale = false, className = 
         </p>
       )}
       {src && !broken ? (
-        <span className="absolute top-2 left-2 flex items-center gap-1.5 bg-deep/85 px-2 py-0.5 text-small font-medium text-deep-ink">
+        <span className="absolute top-2 right-2 flex items-center gap-1.5 bg-deep/85 px-2 py-0.5 text-small font-medium text-deep-ink">
           <span aria-hidden="true" className="size-2 rounded-full bg-[#e5484d]" />
           {DEMO_MODE ? "Contoh" : "Live"}
         </span>

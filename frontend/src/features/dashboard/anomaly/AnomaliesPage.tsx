@@ -6,6 +6,7 @@ import { formatInteger } from "@/lib/format";
 import { Loading, LoadError } from "../components/QueryState";
 import { useCameras } from "../queries";
 import { ANOMALY_LABELS } from "./labels";
+import { streetName } from "@/features/landing/data/cameras";
 
 const PER_PAGE = 20;
 /** The backend raises and closes alerts on its own; this keeps the list current without a reload. */
@@ -69,7 +70,7 @@ export function AnomaliesPage() {
         <Select label="Status" value={params.get("status") ?? ""} onChange={(v) => setParam("status", v)}
           options={[["", "Semua"], ["active", "Aktif"], ["ended", "Selesai"]]} />
         <Select label="Kamera" value={params.get("kamera") ?? ""} onChange={(v) => setParam("kamera", v)}
-          options={[["", "Semua kamera"], ...(cameras.data ?? []).map((c) => [String(c.id), c.name] as [string, string])]} />
+          options={[["", "Semua kamera"], ...(cameras.data ?? []).map((c) => [String(c.id), streetName(c.name)] as [string, string])]} />
         <Select label="Jenis" value={params.get("jenis") ?? ""} onChange={(v) => setParam("jenis", v)}
           options={[["", "Semua jenis"], ...(Object.entries(ANOMALY_LABELS) as [string, string][])]} />
         <Select label="Tinjauan" value={params.get("tinjauan") ?? ""} onChange={(v) => setParam("tinjauan", v)}
@@ -145,7 +146,7 @@ function AnomalyCard({ anomaly: a }: { anomaly: Anomaly }) {
           </span>
         </div>
         <p className="m-0 text-small text-muted">
-          {a.camera_name ?? `Kamera ${a.camera_id}`} · mulai {formatDateTime(a.started_at)}
+          {a.camera_name ? streetName(a.camera_name) : `Kamera ${a.camera_id}`} · mulai {formatDateTime(a.started_at)}
           {a.ended_at ? `, selesai ${formatDateTime(a.ended_at)}` : ""} · {formatDuration(a.started_at, a.ended_at)}
         </p>
         {open ? (
@@ -301,7 +302,7 @@ function ReviewSummary() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={`${row.camera_id}-${row.type}`}>
-                    <td>{row.camera_name}</td>
+                    <td>{streetName(row.camera_name)}</td>
                     <td>{ANOMALY_LABELS[row.type] ?? row.type}</td>
                     <td className="num">{formatInteger(row.alerts)}</td>
                     <td className="num">{formatInteger(row.reviewed)}</td>

@@ -5,6 +5,7 @@ import { api, type AnomalyEvent, type DetectionEvent, type StreamConnection, typ
 import { ANOMALY_LABELS } from "../anomaly/labels";
 import { keys } from "../queries";
 import { readAlert, writeAlert, type AlertSettings } from "./alert";
+import { streetName } from "@/features/landing/data/cameras";
 
 /*
  * One live feed for the whole dashboard (GET /api/stream/detections).
@@ -85,7 +86,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         setNewAnomaly(event);
         if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(`${ANOMALY_LABELS[event.type]}: ${event.camera_name ?? `Kamera ${event.camera_id}`}`, {
+          new Notification(`${ANOMALY_LABELS[event.type]}: ${event.camera_name ? streetName(event.camera_name) : `Kamera ${event.camera_id}`}`, {
             body: event.message,
             tag: `citysight-anomaly-${event.id}`,
             icon: "/siger.svg",
@@ -135,7 +136,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (!isCrowded(event.total_vehicle, settings)) continue;
         if (now - (notifiedAt.current.get(event.camera_id) ?? 0) < NOTIFY_COOLDOWN_MS) continue;
         notifiedAt.current.set(event.camera_id, now);
-        const name = names?.find((c) => c.id === event.camera_id)?.name ?? `Kamera ${event.camera_id}`;
+        const found = names?.find((c) => c.id === event.camera_id)?.name;
+        const name = found ? streetName(found) : `Kamera ${event.camera_id}`;
         new Notification(`Padat: ${name}`, {
           body: `${event.total_vehicle} kendaraan dalam satu frame (batas ${settings.threshold}).`,
           tag: `citysight-crowd-${event.camera_id}`,

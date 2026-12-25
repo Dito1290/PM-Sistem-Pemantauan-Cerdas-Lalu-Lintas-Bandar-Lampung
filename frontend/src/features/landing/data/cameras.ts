@@ -70,3 +70,6 @@ export const CAMERA_BOUNDS: [[number, number], [number, number]] = [
   [-5.4283, 105.2265],
   [-5.3613, 105.2642],
 ];
+
+/** Street name for a backend camera name such as "CAM-01"; other names stay as the backend sent them. */
+export const streetName = (name: string) => CAMERAS.find((c) => c.code === name)?.name ?? name;

@@ -13,6 +13,7 @@ import { ConnectionStatus } from "./components/StatusLabel";
 import { LiveProvider, useLive } from "./live/LiveProvider";
 import { ANOMALY_LABELS } from "./anomaly/labels";
 import { useAnomalies } from "./queries";
+import { streetName } from "@/features/landing/data/cameras";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -167,7 +168,7 @@ function Shell() {
       {newAnomaly ? (
         <div role="alert" className="page-x flex flex-wrap items-center gap-x-4 gap-y-1 bg-accent py-3 text-accent-ink">
           <span className="font-medium">
-            Peringatan baru: {ANOMALY_LABELS[newAnomaly.type]} di {newAnomaly.camera_name ?? `Kamera ${newAnomaly.camera_id}`}
+            Peringatan baru: {ANOMALY_LABELS[newAnomaly.type]} di {newAnomaly.camera_name ? streetName(newAnomaly.camera_name) : `Kamera ${newAnomaly.camera_id}`}
           </span>
           <span className="hidden text-small opacity-90 md:inline">{newAnomaly.message}</span>
           <span className="ml-auto flex gap-2">

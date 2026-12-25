@@ -16,6 +16,7 @@ import { isCrowded, useLive, type Point } from "../live/LiveProvider";
 import { AlertPanel } from "./AlertPanel";
 import { useAnomalies, useSummary } from "../queries";
 import { OverviewMap } from "./OverviewMap";
+import { streetName } from "@/features/landing/data/cameras";
 
 type Latest = FrameCounts & { timestamp: string };
 
@@ -180,7 +181,7 @@ function ActiveAnomalies() {
                   className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-l-4 border-accent bg-surface px-4 py-3 hover:underline"
                 >
                   <span className="font-medium">{ANOMALY_LABELS[a.type] ?? a.type}</span>
-                  <span>{a.camera_name ?? `Kamera ${a.camera_id}`}</span>
+                  <span>{a.camera_name ? streetName(a.camera_name) : `Kamera ${a.camera_id}`}</span>
                   <span className="text-small text-muted">sejak {formatClock(a.started_at)} WIB</span>
                 </Link>
               </li>
@@ -231,10 +232,13 @@ function CameraCard({ camera, latest, lastSeen, points, threshold, crowded, onFo
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      <CameraFeed cameraId={camera.id} name={camera.name} active={camera.status === "active"} stale={!latest} />
+      <CameraFeed cameraId={camera.id} name={streetName(camera.name)} active={camera.status === "active"} stale={!latest} />
       <div className="flex items-start justify-between gap-4 px-1">
         <div className="min-w-0">
-          <h3 className="text-lead tracking-[-0.03em]">{camera.name}</h3>
+          <h3 className="text-lead tracking-[-0.03em]">
+            {streetName(camera.name)}
+            {streetName(camera.name) !== camera.name ? <span className="ml-3 align-middle text-small font-normal tracking-normal opacity-70">{camera.name}</span> : null}
+          </h3>
           <p className="mt-1 mb-0 text-small text-muted">{camera.location}</p>
         </div>
         <p className="m-0 shrink-0 text-right">
@@ -251,7 +255,7 @@ function CameraCard({ camera, latest, lastSeen, points, threshold, crowded, onFo
       <p className="m-0 px-1 text-small">{counts}</p>
       {camera.status === "active" ? (
         <div className="mt-auto px-1 text-accent">
-          <Sparkline points={points} threshold={threshold} height={36} label={`Kendaraan per frame di ${camera.name}, 60 detik terakhir`} />
+          <Sparkline points={points} threshold={threshold} height={36} label={`Kendaraan per frame di ${streetName(camera.name)}, 60 detik terakhir`} />
         </div>
       ) : null}
     </Link>

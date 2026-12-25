@@ -4,6 +4,7 @@ import { MapContainer, Marker, TileLayer, Tooltip } from "react-leaflet";
 import { useNavigate } from "react-router-dom";
 import { cameraPin, OSM_ATTRIBUTION, OSM_TILES } from "@/components/map/cameraPin";
 import type { SummaryCamera } from "@/lib/api";
+import { streetName } from "@/features/landing/data/cameras";
 
 type Located = SummaryCamera & { latitude: number; longitude: number };
 
@@ -39,11 +40,11 @@ export function OverviewMap({ cameras, highlight }: { cameras: SummaryCamera[]; 
             position={[camera.latitude, camera.longitude]}
             icon={camera.id === highlight ? icons.on : icons.off}
             zIndexOffset={camera.id === highlight ? 1000 : 0}
-            title={camera.name}
+            title={streetName(camera.name)}
             eventHandlers={{ click: () => navigate(`/dasbor/kamera/${camera.id}`) }}
           >
             <Tooltip direction="top" offset={[0, -18]}>
-              {camera.name}
+              {streetName(camera.name)}
             </Tooltip>
           </Marker>
         ))}

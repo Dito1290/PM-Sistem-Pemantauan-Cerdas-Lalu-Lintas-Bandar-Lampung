@@ -32,6 +32,9 @@
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Short laptop screens (e.g. 1366 × 650): tighter vertical spacing on the login form. */
+@custom-variant short (@media (max-height: 720px));
+
 /*
  * Dark theme (a control room at night), set by useTheme on each page's root
  * element. The red board and the Siger stay red; grey paper turns to near-black.
@@ -90,9 +93,8 @@
 }
 
 @layer components {
-  /* Tapis woven band, repeated: 44px high across, 44px wide down. */
+  /* Tapis woven band, repeated, 44px high. */
   .tapis-x { height: 44px; background: var(--color-deep) url("/brand/tapis.svg") repeat-x left center / auto 44px; }
-  .tapis-y { width: 44px; background: var(--color-deep) url("/brand/tapis-y.svg") repeat-y center top / 44px auto; }
 
   /* Gutter shared by every section. */
   .page-x {

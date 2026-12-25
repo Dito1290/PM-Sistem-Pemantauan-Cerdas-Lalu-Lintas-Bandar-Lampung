@@ -23,11 +23,8 @@ export function CameraHero() {
   const samples = useSampleCounts(CAMERAS);
   // Re-checks staleness when the poll brings nothing new.
   const now = useNow(10_000);
-  // Active = sending frames with a detection from the last 2 minutes. Demo cameras are always active.
-  const activeOf = (c: CameraSample) => {
-    const pc = live?.get(c.code);
-    return DEMO_MODE || Boolean(pc?.hasFrame && isFresh(pc.timestamp, now));
-  };
+  // Active = a detection from the last 2 minutes. Demo cameras are always active.
+  const activeOf = (c: CameraSample) => DEMO_MODE || isFresh(live?.get(c.code)?.timestamp, now);
   // Demo mode shows sample numbers; a real backend shows fresh numbers or nothing.
   const countsOf = (c: CameraSample) => (samples ? samples.get(c.id) ?? null : activeOf(c) ? live?.get(c.code)?.counts ?? null : null);
   const counts = countsOf(camera);
@@ -111,7 +108,7 @@ function CameraCard({
   pending: boolean;
 }) {
   // MJPEG: one connection, the server pushes each frame and the browser swaps them without flicker.
-  const src = DEMO_MODE ? demoFrame(camera.id) : active && live ? `/api/public/cameras/${live.id}/stream.mjpg` : null;
+  const src = DEMO_MODE ? demoFrame(camera.id) : active && live?.hasFrame ? `/api/public/cameras/${live.id}/stream.mjpg` : null;
   // Status belongs to one src: a new camera drops the old picture at once and shows "loading" until its first frame.
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -154,7 +151,7 @@ function CameraCard({
       </div>
       <figcaption className="mt-2 text-small">
         <span className="font-semibold">{camera.name}</span>
-        <span className="text-muted">{DEMO_MODE ? " · foto contoh, bukan gambar kamera" : pending ? "" : active ? " · langsung" : " · tidak aktif"}</span>
+        <span className="text-muted">{DEMO_MODE ? " · foto contoh, bukan gambar kamera" : pending ? "" : active ? " · diperbarui beberapa detik sekali" : " · tidak aktif"}</span>
       </figcaption>
     </figure>
   );
@@ -190,7 +187,7 @@ function Counts({
       </div>
       {KINDS.map((kind) => (
         <div key={kind} className="flex items-center gap-3 border-t border-surface-2 px-4 py-4 odd:border-l lg:border-t-0 lg:border-l lg:px-6 lg:py-5">
-          <VehicleIcon kind={kind} className="h-7 w-12 shrink-0 text-accent" />
+          <VehicleIcon kind={kind} className="size-9 shrink-0 text-accent" />
           <p className="m-0 leading-tight">
             <span className="block text-[1.75rem] font-semibold tabular-nums">{counts ? formatInteger(counts[kind]) : "–"}</span>
             <span className="text-small text-muted">{VEHICLE_LABELS[kind].toLowerCase()}</span>

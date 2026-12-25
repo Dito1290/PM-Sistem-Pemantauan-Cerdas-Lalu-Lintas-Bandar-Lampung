@@ -1,5 +1,13 @@
 /** Found pictures used on the site. Each one is credited in the landing footer. */
-export type Credit = { title: string; creator: string; license: string; page: string; usedFor: string };
+export type Credit = {
+  title: string;
+  creator: string;
+  license: string;
+  page: string;
+  usedFor: string;
+  /** Where the picture was found; Wikimedia Commons when left out. */
+  via?: string;
+};
 
 export const CREDITS: Credit[] = [
   {
@@ -9,12 +17,14 @@ export const CREDITS: Credit[] = [
     page: "https://commons.wikimedia.org/wiki/File:Skyline_of_Bandar_Lampung_from_Bukit_Randu_Hotel,_29_December_2019_(1).jpg",
     usedFor: "panorama di beranda (diperkecil)",
   },
+
   {
-    title: "Pangeran Antasari-Gajah Mada Flyover, Jalan Pangeran Antasari - Bandar Lampung, LP (29 December 2019)",
-    creator: "Firzafp",
-    license: "CC BY-SA 4.0",
-    page: "https://commons.wikimedia.org/wiki/File:Pangeran_Antasari-Gajah_Mada_Flyover,_Jalan_Pangeran_Antasari_-_Bandar_Lampung,_LP_(29_December_2019).jpg",
-    usedFor: "halaman masuk (diperkecil, pelat nomor diburamkan)",
+    title: "Mobil di jalan pada siang hari",
+    creator: "Nuril Ahsan",
+    license: "Lisensi Unsplash",
+    page: "https://unsplash.com/id/foto/mobil-di-jalan-pada-siang-hari-kC61gj25D5U",
+    usedFor: "foto contoh di cara kerja, Jl. Ahmad Yani, Surabaya (dicerahkan, pelat nomor diburamkan)",
+    via: "Unsplash",
   },
   {
     title: "Jalan Raden Intan - Bandar Lampung",
