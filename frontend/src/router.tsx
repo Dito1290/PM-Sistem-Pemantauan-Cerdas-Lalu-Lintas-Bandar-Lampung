@@ -5,17 +5,23 @@ import { createBrowserRouter, Link } from "react-router-dom";
  * never downloads the dashboard, and a control-room operator who opens the
  * dashboard directly skips the landing page's animation libraries.
  */
+// Blank while a lazy screen's code loads; naming it keeps React Router from warning on first load.
+const HydrateFallback = () => null;
+
 export const router = createBrowserRouter([
   {
     path: "/",
+    HydrateFallback,
     lazy: async () => ({ Component: (await import("./features/landing/LandingPage")).LandingPage }),
   },
   {
     path: "/masuk",
+    HydrateFallback,
     lazy: async () => ({ Component: (await import("./features/auth/LoginPage")).LoginPage }),
   },
   {
     path: "/dasbor",
+    HydrateFallback,
     lazy: async () => ({ Component: (await import("./features/dashboard/DashboardLayout")).DashboardLayout }),
     children: [
       {

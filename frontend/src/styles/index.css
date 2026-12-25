@@ -265,7 +265,25 @@
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+
+  /* Scroll-driven, CSS only. Without support everything simply sits in its final place. */
+  @supports (animation-timeline: view()) {
+    /* The section clips its name, so the timeline is the section's, not the heading's own view(). */
+    .panorama { view-timeline-name: --panorama; }
+    .panorama-title {
+      animation: panorama-rise linear both;
+      animation-timeline: --panorama;
+      animation-range: entry 40% entry 105%;
+    }
+    .tapis-x {
+      animation: tapis-weave linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+  }
 }
+@keyframes panorama-rise { from { transform: translateY(2.1em); } to { transform: none; } }
+@keyframes tapis-weave { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

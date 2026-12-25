@@ -15,6 +15,7 @@ export function LandingPage() {
       <main>
         <CameraHero />
         <HowItWorks />
+        <div className="tapis-x" aria-hidden="true" />
         <Panorama />
         <Faq />
       </main>

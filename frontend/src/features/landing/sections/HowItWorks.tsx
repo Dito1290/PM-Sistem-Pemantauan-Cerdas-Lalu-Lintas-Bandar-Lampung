@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatInteger } from "@/lib/format";
 import { VEHICLE_LABELS, type VehicleCounts } from "../data/cameras";
 import { SAMPLE_DETECTIONS } from "../data/detections";
@@ -17,14 +17,51 @@ const label = (kind: keyof VehicleCounts) => VEHICLE_LABELS[kind].toLowerCase();
 const COUNTS = Object.fromEntries(KINDS.map((k) => [k, SAMPLE_DETECTIONS.filter((d) => d.kind === k).length])) as VehicleCounts;
 const SUMMARY = `${SAMPLE_DETECTIONS.length} kendaraan ditandai: ${KINDS.map((k) => `${COUNTS[k]} ${label(k)}`).join(", ")}.`;
 
-/** Three lines on the left; hovering, focusing or clicking one changes what the photo on the right shows. */
+/** Which step the section's centre points to, as a share of the screen height. */
+const stepAt = (centre: number) => (centre > 0.68 ? 0 : centre >= 0.45 ? 1 : 2);
+
+/**
+ * Three lines on the left; hovering, focusing or clicking one changes what the photo on the right shows.
+ * Scrolling also moves through the steps, until the visitor clicks one: their choice holds until the section leaves the screen.
+ */
 export function HowItWorks() {
   const [active, setActive] = useState(0);
+  const section = useRef<HTMLElement>(null);
+  const chosen = useRef(false);
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    let last = -1;
+    const update = () => {
+      frame = 0;
+      const box = section.current?.getBoundingClientRect();
+      if (!box) return;
+      if (box.bottom < 0 || box.top > innerHeight) {
+        chosen.current = false;
+        return;
+      }
+      const step = stepAt((box.top + box.height / 2) / innerHeight);
+      // Only when the step changes, so hovering another line is not undone by every scroll.
+      if (step === last || chosen.current) return;
+      last = step;
+      setActive(step);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    addEventListener("scroll", schedule, { passive: true });
+    addEventListener("resize", schedule);
+    return () => {
+      removeEventListener("scroll", schedule);
+      removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   return (
     <>
-      <div className="tapis-x" aria-hidden="true" />
-      <section id="cara-kerja" aria-labelledby="cara-kerja-judul" className="grid scroll-mt-[112px] lg:grid-cols-[5fr_7fr]">
+      <section ref={section} id="cara-kerja" aria-labelledby="cara-kerja-judul" className="grid scroll-mt-[112px] lg:grid-cols-[5fr_7fr]">
         <div className="page-x flex flex-col justify-center bg-deep py-12 text-deep-ink lg:py-16">
           <h2 id="cara-kerja-judul" className="sr-only">
             Cara kerja
@@ -36,7 +73,10 @@ export function HowItWorks() {
                   type="button"
                   aria-pressed={active === i}
                   aria-controls="langkah-gambar"
-                  onClick={() => setActive(i)}
+                  onClick={() => {
+                    chosen.current = true;
+                    setActive(i);
+                  }}
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   className={`border-l-4 py-1.5 pl-4 text-left text-[clamp(1.6rem,1.1rem+1.6vw,2.5rem)] leading-tight font-semibold tracking-[-0.03em] transition-opacity ${
