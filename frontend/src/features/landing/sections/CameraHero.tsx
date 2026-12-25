@@ -21,15 +21,17 @@ export function CameraHero() {
   const [activeId, setActiveId] = useState(CAMERAS[CAMERAS.length - 1].id);
   const camera = CAMERAS.find((c) => c.id === activeId) ?? CAMERAS[0];
   const live = usePublicCameras();
+  // An installation names its cameras by code ("CAM-01") or by place ("Tugu Adipura"): accept both.
+  const liveOf = (c: CameraSample) => live?.get(c.code) ?? live?.get(c.name);
   const samples = useSampleCounts(CAMERAS);
   // Re-checks staleness when the poll brings nothing new.
   const now = useNow(10_000);
   // Active = a detection from the last 2 minutes. Demo cameras are always active.
-  const activeOf = (c: CameraSample) => DEMO_MODE || isFresh(live?.get(c.code)?.timestamp, now);
+  const activeOf = (c: CameraSample) => DEMO_MODE || isFresh(liveOf(c)?.timestamp, now);
   // Demo mode shows sample numbers; a real backend shows fresh numbers or nothing.
-  const countsOf = (c: CameraSample) => (samples ? samples.get(c.id) ?? null : activeOf(c) ? live?.get(c.code)?.counts ?? null : null);
+  const countsOf = (c: CameraSample) => (samples ? samples.get(c.id) ?? null : activeOf(c) ? liveOf(c)?.counts ?? null : null);
   const counts = countsOf(camera);
-  const real = live?.get(camera.code);
+  const real = liveOf(camera);
   const pending = live === null;
   const active = activeOf(camera);
 
@@ -75,7 +77,7 @@ export function CameraHero() {
             })}
           </fieldset>
 
-          <Link to={`/masuk?kamera=${camera.id}`} className="btn btn-primary mt-5 w-full">
+          <Link to={`/masuk?kamera=${real?.id ?? camera.id}`} className="btn btn-primary mt-5 w-full">
             Masuk untuk memantau
           </Link>
         </div>

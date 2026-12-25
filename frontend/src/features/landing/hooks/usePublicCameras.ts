@@ -30,7 +30,7 @@ type ApiCamera = {
 
 /**
  * Real cameras from GET /api/public/cameras, keyed by name (the landing data's
- * `code`, e.g. "CAM-01"): database ids differ between installations.
+ * `code` or `name`, e.g. "CAM-01" or "Tugu Adipura"): database ids differ between installations.
  * null until the first answer; empty when the backend is unreachable, and always in demo mode (no backend).
  */
 export function usePublicCameras(): Map<string, PublicCamera> | null {
