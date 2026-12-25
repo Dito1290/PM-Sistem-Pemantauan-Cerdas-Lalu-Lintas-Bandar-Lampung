@@ -7,7 +7,8 @@ export function GoogleMapsLink({ name, lat, lng, className = "" }: { name: strin
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Buka lokasi ${name} di Google Maps (tab baru)`}
-      className={`underline underline-offset-4 hover:decoration-2 ${className}`}
+      // Phones: padding grows the touch area to 44px; the text size stays.
+      className={`inline-flex items-center underline underline-offset-4 hover:decoration-2 max-lg:min-h-11 max-lg:py-3 ${className}`}
     >
       Buka di Google Maps
     </a>
