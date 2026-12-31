@@ -108,27 +108,34 @@ def daily_stats(camera_id: int, start: date, end: date) -> list[dict]:
     Days follow REPORT_TIMEZONE (WIB). avg_vehicle is weighted by
     total_detections so it equals the mean over all frames of that day.
     """
-    tz = current_app.config["REPORT_TIMEZONE"]
-    rows = db.session.execute(text("""
-        SELECT (h.hour_bucket AT TIME ZONE :tz)::date AS day,
-               SUM(h.avg_vehicle * h.total_detections) / SUM(h.total_detections) AS avg_vehicle,
-               MAX(h.max_vehicle) AS max_vehicle,
-               SUM(h.total_detections) AS total_detections,
-               COUNT(*) AS hours_with_data
-        FROM hourly_stats h
-        WHERE h.camera_id = :camera_id
-          AND (h.hour_bucket AT TIME ZONE :tz)::date BETWEEN :start AND :end
-        GROUP BY day ORDER BY day
-    """), {"tz": tz, "camera_id": camera_id, "start": start, "end": end}).mappings()
+    from zoneinfo import ZoneInfo
+
+    from ..timeutil import aware
+
+    tz = ZoneInfo(current_app.config["REPORT_TIMEZONE"])
+    # Grouped in Python so it runs on PostgreSQL and on the SQLite of ./jalankan.sh.
+    # Local days start at most 14 h from UTC midnight; pad the range, then filter exactly.
+    since = datetime.combine(start, datetime.min.time(), timezone.utc) - timedelta(days=1)
+    until = datetime.combine(end, datetime.min.time(), timezone.utc) + timedelta(days=2)
+    days: dict[date, dict] = {}
+    for h in hourly_stats(camera_id, since, until):
+        day = aware(h.hour_bucket).astimezone(tz).date()
+        if not start <= day <= end:
+            continue
+        d = days.setdefault(day, {"weighted": 0.0, "max": 0, "n": 0, "hours": 0})
+        d["weighted"] += float(h.avg_vehicle) * h.total_detections
+        d["max"] = max(d["max"], int(h.max_vehicle))
+        d["n"] += int(h.total_detections)
+        d["hours"] += 1
     return [
         {
-            "date": row["day"].isoformat(),
-            "avg_vehicle": round(float(row["avg_vehicle"]), 2),
-            "max_vehicle": int(row["max_vehicle"]),
-            "total_detections": int(row["total_detections"]),
-            "hours_with_data": int(row["hours_with_data"]),
+            "date": day.isoformat(),
+            "avg_vehicle": round(d["weighted"] / d["n"], 2) if d["n"] else 0.0,
+            "max_vehicle": d["max"],
+            "total_detections": d["n"],
+            "hours_with_data": d["hours"],
         }
-        for row in rows
+        for day, d in sorted(days.items())
     ]
 
 
@@ -136,30 +143,41 @@ def summary(camera_ids: list[int]) -> dict:
     """System-wide overview for the dashboard."""
     if not camera_ids:
         return {"latest": {}, "last_hour": {}, "last_24h": {}}
+    from sqlalchemy import func, select
+
+    from ..models import Detection, HourlyStat
+
     now = utcnow()
-    latest = db.session.execute(text("""
-        SELECT c.id AS camera_id, d.timestamp, d.car_count, d.motorcycle_count, d.bus_count,
-               d.truck_count, d.total_vehicle
-        FROM unnest(CAST(:ids AS integer[])) AS c(id)
-        CROSS JOIN LATERAL (
-            SELECT * FROM detections d WHERE d.camera_id = c.id ORDER BY d.timestamp DESC LIMIT 1
-        ) d
-    """), {"ids": camera_ids}).mappings()
-    last_hour = db.session.execute(text("""
-        SELECT camera_id, AVG(total_vehicle)::double precision AS avg_vehicle,
-               MAX(total_vehicle) AS max_vehicle, COUNT(*) AS total_detections
-        FROM detections
-        WHERE camera_id = ANY(CAST(:ids AS integer[])) AND timestamp >= :since
-        GROUP BY camera_id
-    """), {"ids": camera_ids, "since": now - timedelta(hours=1)}).mappings()
-    last_day = db.session.execute(text("""
-        SELECT camera_id,
-               SUM(avg_vehicle * total_detections) / SUM(total_detections) AS avg_vehicle,
-               MAX(max_vehicle) AS max_vehicle, SUM(total_detections) AS total_detections
-        FROM hourly_stats
-        WHERE camera_id = ANY(CAST(:ids AS integer[])) AND hour_bucket >= :since
-        GROUP BY camera_id
-    """), {"ids": camera_ids, "since": floor_hour(now) - timedelta(hours=24)}).mappings()
+    # Portable SQL (PostgreSQL and the SQLite of ./jalankan.sh).
+    newest = (
+        select(Detection.camera_id, func.max(Detection.timestamp).label("ts"))
+        .where(Detection.camera_id.in_(camera_ids))
+        .group_by(Detection.camera_id)
+        .subquery()
+    )
+    latest = db.session.execute(
+        select(Detection.camera_id, Detection.timestamp, Detection.car_count,
+               Detection.motorcycle_count, Detection.bus_count, Detection.truck_count,
+               Detection.total_vehicle)
+        .join(newest, (Detection.camera_id == newest.c.camera_id) & (Detection.timestamp == newest.c.ts))
+    ).mappings()
+    last_hour = db.session.execute(
+        select(Detection.camera_id, func.avg(Detection.total_vehicle).label("avg_vehicle"),
+               func.max(Detection.total_vehicle).label("max_vehicle"),
+               func.count().label("total_detections"))
+        .where(Detection.camera_id.in_(camera_ids), Detection.timestamp >= now - timedelta(hours=1))
+        .group_by(Detection.camera_id)
+    ).mappings()
+    last_day = db.session.execute(
+        select(HourlyStat.camera_id,
+               (func.sum(HourlyStat.avg_vehicle * HourlyStat.total_detections)
+                / func.sum(HourlyStat.total_detections)).label("avg_vehicle"),
+               func.max(HourlyStat.max_vehicle).label("max_vehicle"),
+               func.sum(HourlyStat.total_detections).label("total_detections"))
+        .where(HourlyStat.camera_id.in_(camera_ids),
+               HourlyStat.hour_bucket >= floor_hour(now) - timedelta(hours=24))
+        .group_by(HourlyStat.camera_id)
+    ).mappings()
 
     def _agg(row):
         return {

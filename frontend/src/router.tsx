@@ -1,4 +1,4 @@
-import { createBrowserRouter, Link } from "react-router-dom";
+import { createBrowserRouter, Link, Navigate } from "react-router-dom";
 
 /*
  * Every screen loads on first visit: a visitor who only reads the landing page
@@ -12,8 +12,15 @@ export const router = createBrowserRouter([
   {
     path: "/",
     HydrateFallback,
+    lazy: async () => ({ Component: (await import("./features/landing3d/Landing3DPage")).Landing3DPage }),
+  },
+  {
+    // The 2D landing page from before, kept to compare; not linked from anywhere.
+    path: "/lama",
+    HydrateFallback,
     lazy: async () => ({ Component: (await import("./features/landing/LandingPage")).LandingPage }),
   },
+  { path: "/pratinjau-3d", element: <Navigate to="/" replace /> },
   {
     path: "/masuk",
     HydrateFallback,

@@ -97,14 +97,14 @@ export function CameraHero() {
 }
 
 /** The selected camera's picture: bottom right over the map on a desktop, under the choices on a phone. */
-function CameraCard({
+export function CameraCard({
   ref,
   camera,
   live,
   active,
   pending,
 }: {
-  ref: Ref<HTMLElement>;
+  ref?: Ref<HTMLElement>;
   camera: CameraSample;
   live?: PublicCamera;
   active: boolean;
